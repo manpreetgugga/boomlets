@@ -861,7 +861,7 @@ func _build_blast_zone() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = Color.WHITE
-	m.albedo_texture = _blast_texture()
+	m.albedo_texture = _blast_texture(Save.colour_help)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	m.no_depth_test = false
 	quad.material = m
@@ -878,12 +878,17 @@ func _build_blast_zone() -> void:
 
 
 static var _blast_tex: ImageTexture
+static var _blast_tex_striped: ImageTexture
 
 
 ## A white rounded square: solid frame, half see-through middle. Tinted red
-## per tile; made once per run.
-static func _blast_texture() -> ImageTexture:
-	if _blast_tex != null:
+## per tile; made once per run. [param striped] (the Colour-blind help
+## setting) cuts the middle into diagonal stripes, so a danger tile reads by
+## its pattern as well as its colour.
+static func _blast_texture(striped: bool = false) -> ImageTexture:
+	if striped and _blast_tex_striped != null:
+		return _blast_tex_striped
+	if not striped and _blast_tex != null:
 		return _blast_tex
 	var n: int = 64
 	var half: float = n * 0.5
@@ -894,11 +899,20 @@ static func _blast_texture() -> ImageTexture:
 		for x in n:
 			var q := Vector2(absf(x + 0.5 - half), absf(y + 0.5 - half)) - Vector2(half - 1.0 - r, half - 1.0 - r)
 			var d: float = Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - r
-			var a: float = lerpf(0.55, 1.0, clampf(d + frame + 0.5, 0.0, 1.0)) * clampf(-d, 0.0, 1.0)
+			var inner: float = 0.55
+			if striped:
+				# 8 px solid, 8 px faint, softened at the edges.
+				var band: float = absf(fmod(float(x + y), 16.0) - 8.0)
+				inner = lerpf(0.18, 0.95, clampf((band - 3.5) * 0.5 + 0.5, 0.0, 1.0))
+			var a: float = lerpf(inner, 1.0, clampf(d + frame + 0.5, 0.0, 1.0)) * clampf(-d, 0.0, 1.0)
 			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a))
 	img.generate_mipmaps()
-	_blast_tex = ImageTexture.create_from_image(img)
-	return _blast_tex
+	var tex := ImageTexture.create_from_image(img)
+	if striped:
+		_blast_tex_striped = tex
+	else:
+		_blast_tex = tex
+	return tex
 
 
 ## Lights the tiles each ticking pod will blast, redder as its fuse runs out.

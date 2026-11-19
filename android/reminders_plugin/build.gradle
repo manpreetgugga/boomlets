@@ -21,4 +21,8 @@ android {
 dependencies {
     // Provided by the game at run time; only needed to compile.
     compileOnly 'org.godotengine:godot:4.7.1.stable'
+    // Google Play's in-app review sheet. The game's Android export adds it
+    // (addons/boomlets_reminders/export_plugin.gd, PLAY_REVIEW), so keep the
+    // two versions the same.
+    compileOnly 'com.google.android.play:review:2.0.2'
 }

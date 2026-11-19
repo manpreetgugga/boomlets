@@ -52,11 +52,28 @@ static func font(weight: int = 800) -> Font:
 	return _weights[weight]
 
 
+## Text below this size grows with the player's "Large text" setting;
+## headings and big numbers stay as they are.
+const SMALL_TEXT: int = 36
+const LARGE_TEXT_SCALE: float = 1.2
+
+
+## [param size] for the player's text-size setting (Settings card): Large
+## makes small text a fifth bigger, up to SMALL_TEXT.
+static func ts(size: int) -> int:
+	# Looked up by path, like Sfx.play: a static func that names an autoload
+	# fails to compile when a dev script (-s) loads this class first.
+	var save: Node = Engine.get_main_loop().root.get_node_or_null(^"/root/Save")
+	if save != null and save.large_text and size < SMALL_TEXT:
+		return mini(int(round(size * LARGE_TEXT_SCALE)), SMALL_TEXT)
+	return size
+
+
 static func label(text: String, size: int, color: Color = INK, weight: int = 800) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override(&"font", font(weight))
-	l.add_theme_font_size_override(&"font_size", size)
+	l.add_theme_font_size_override(&"font_size", ts(size))
 	l.add_theme_color_override(&"font_color", color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -201,6 +218,52 @@ static func draw_icon(ci: CanvasItem, icon: StringName, c: Vector2, s: float, co
 			ci.draw_colored_polygon(dome, color)
 			ci.draw_circle(c + Vector2(0, h * 0.66), h * 0.16, color)
 			ci.draw_circle(c + Vector2(0, -h * 0.68), h * 0.1, color)
+		&"gear":
+			var teeth := PackedVector2Array()
+			for k in 48:
+				var a: float = TAU * k / 48.0
+				var tooth: bool = (k / 3) % 2 == 0
+				teeth.append(c + Vector2(cos(a), sin(a)) * h * (0.82 if tooth else 0.6))
+			ci.draw_colored_polygon(teeth, color)
+			ci.draw_circle(c, h * 0.26, Color.WHITE)
+		&"share":
+			var dots: Array[Vector2] = [c + Vector2(h * 0.45, -h * 0.5), c + Vector2(-h * 0.45, 0), c + Vector2(h * 0.45, h * 0.5)]
+			ci.draw_line(dots[0], dots[1], color, h * 0.14, true)
+			ci.draw_line(dots[1], dots[2], color, h * 0.14, true)
+			for d: Vector2 in dots:
+				ci.draw_circle(d, h * 0.24, color)
+		&"mail":
+			var r := Rect2(c + Vector2(-h * 0.72, -h * 0.48), Vector2(h * 1.44, h * 0.96))
+			ci.draw_rect(r, color)
+			ci.draw_polyline(PackedVector2Array([r.position + Vector2(h * 0.08, h * 0.08), c + Vector2(0, h * 0.06), Vector2(r.end.x - h * 0.08, r.position.y + h * 0.08)]),
+				Color.WHITE, h * 0.12, true)
+		&"help":
+			ci.draw_arc(c + Vector2(0, -h * 0.28), h * 0.34, PI * 1.05, PI * 2.4, 16, color, h * 0.2, true)
+			ci.draw_line(c + Vector2(h * 0.02, -h * 0.02), c + Vector2(h * 0.02, h * 0.3), color, h * 0.2)
+			ci.draw_circle(c + Vector2(h * 0.02, h * 0.62), h * 0.13, color)
+		&"tap":
+			ci.draw_circle(c, h * 0.26, color)
+			ci.draw_arc(c, h * 0.52, 0.0, TAU, 28, color, h * 0.1, true)
+			ci.draw_arc(c, h * 0.8, 0.0, TAU, 32, Color(color, 0.5), h * 0.08, true)
+		&"vibrate":
+			var phone := Rect2(c + Vector2(-h * 0.3, -h * 0.62), Vector2(h * 0.6, h * 1.24))
+			ci.draw_rect(phone, color)
+			ci.draw_rect(Rect2(phone.position + Vector2(h * 0.08, h * 0.14), phone.size - Vector2(h * 0.16, h * 0.36)), Color.WHITE)
+			for side: int in [-1, 1]:
+				ci.draw_line(c + Vector2(side * h * 0.5, -h * 0.3), c + Vector2(side * h * 0.5, h * 0.3), color, h * 0.1)
+				ci.draw_line(c + Vector2(side * h * 0.72, -h * 0.18), c + Vector2(side * h * 0.72, h * 0.18), color, h * 0.1)
+		&"text":
+			var f: Font = font(900)
+			ci.draw_string(f, c + Vector2(-h * 0.78, h * 0.42), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 1.0), color)
+			ci.draw_string(f, c + Vector2(-h * 0.05, h * 0.42), "A", HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 1.45), color)
+		&"eye":
+			var lid := PackedVector2Array()
+			for k in 24:
+				var a: float = TAU * k / 24.0
+				lid.append(c + Vector2(cos(a) * h * 0.82, sin(a) * h * 0.46 * (1.0 if sin(a) > 0.0 else 1.0)))
+			ci.draw_colored_polygon(lid, color)
+			ci.draw_circle(c, h * 0.3, Color.WHITE)
+			ci.draw_circle(c, h * 0.16, color)
 		&"sound", &"music":
 			if icon == &"sound":
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.7, -h * 0.25), c + Vector2(-h * 0.35, -h * 0.25), c + Vector2(h * 0.05, -h * 0.65), c + Vector2(h * 0.05, h * 0.65), c + Vector2(-h * 0.35, h * 0.25), c + Vector2(-h * 0.7, h * 0.25)]), color)

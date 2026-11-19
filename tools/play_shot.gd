@@ -5,11 +5,18 @@ extends SceneTree
 ##       --do="0.4:pod;0.45:up;0.8:right;1.2:stop;3.0:shot:boom"
 ## Actions: pod, up, down, left, right, stop, shot:<name>, kill (every critter),
 ## give:<bomb|fire|speed|kick|shield> and pos:x,z (put the hero there).
+## Menu cards: settings, howto, exitask. coach[:step] shows the first-run
+## coach; card:<stars> opens a clear card without saving anything.
+## Flags: --large (Large text on), --colour (Colour-blind help on); both are
+## for the run only and switched back off at the end.
 
 var _steps: Array = []
 var _t: float = 0.0
 var _vp: SubViewport
 var _main: Node
+## Settings flags, applied on the first frame (Save loads its file after
+## _initialize, which would undo them).
+var _flags: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -30,6 +37,10 @@ func _initialize() -> void:
 			Models.palette_locked = true
 		elif arg == "--clay":
 			Models.GLASS = false
+		elif arg == "--large":
+			_flags["large_text"] = true
+		elif arg == "--colour":
+			_flags["colour_help"] = true
 		elif arg.begins_with("--size="):
 			var p: PackedStringArray = arg.trim_prefix("--size=").split("x")
 			size = Vector2i(p[0].to_int(), p[1].to_int())
@@ -41,16 +52,23 @@ func _initialize() -> void:
 	_vp.msaa_3d = Viewport.MSAA_2X
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(_vp)
-	_main = (load("res://ui/Main.tscn") as PackedScene).instantiate()
-	_vp.add_child(_main)
 
 
 func _process(delta: float) -> bool:
+	if _main == null:
+		var save: Node = root.get_node("Save")
+		for k: String in _flags:
+			save.set(k, _flags[k])
+		_main = (load("res://ui/Main.tscn") as PackedScene).instantiate()
+		_vp.add_child(_main)
+		return false
 	_t += delta
 	while not _steps.is_empty() and _t >= float(_steps[0][0]):
 		var s: Array = _steps.pop_front()
 		_act(s[1], s[2])
 	if _steps.is_empty() and _t > 0.5:
+		root.get_node("Save").large_text = false
+		root.get_node("Save").colour_help = false
 		quit(0)
 	return false
 
@@ -114,6 +132,23 @@ func _act(what: String, arg: String) -> void:
 			_main.hud._watch_for_life()
 		"privacy":
 			_main._show_privacy(_main._ui.get_child(0))
+		"back":
+			# The Android back key.
+			_main._back()
+		"settings":
+			_main._show_settings(_main._menu_root)
+		"howto":
+			_main._show_how_to(_main._menu_root)
+		"exitask":
+			_main._ask_leave(_main._menu_root)
+		"coach":
+			_main.hud._start_coach()
+			if arg != "":
+				_main.hud.coach_step = arg.to_int()
+		"card":
+			_main.hud._open_card("Cleared!", [["Next", &"next", func() -> void: pass, Ui.YELLOW],
+				["Replay", &"restart", func() -> void: pass], ["Levels", &"list", func() -> void: pass]],
+				arg.to_int(), ["Time 0:42   Best 0:42", "New best!"])
 		"cam":
 			# Close-up for store shots: cam:x,z,distance,height (height 11 = normal tilt).
 			var c: PackedStringArray = arg.split(",")

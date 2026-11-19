@@ -32,6 +32,15 @@ var reminder_asked_at: int = 0
 ## Admin "explore" mode (hold the star counter on the menu for 3 seconds):
 ## every world and level is open, and a frame-rate counter shows.
 var explore_all: bool = false
+## Settings card: bigger small text (Ui.ts), stripes on blast tiles for
+## colour-blind players, and whether the first-run coach on 1-1 has run.
+var large_text: bool = false
+var colour_help: bool = false
+var coach_done: bool = false
+## Google Play's in-app review sheet: how often and when (unix time) the game
+## last asked Play for it (Services.maybe_ask_review).
+var review_asks: int = 0
+var review_asked_at: int = 0
 
 
 func _ready() -> void:
@@ -117,6 +126,8 @@ func write() -> void:
 		"crash_reports": crash_reports_on, "world": last_world, "explore_all": explore_all,
 		"reminders": reminders_on, "reminder_seed": reminder_seed,
 		"reminder_asks": reminder_asks, "reminder_asked_at": reminder_asked_at,
+		"large_text": large_text, "colour_help": colour_help, "coach_done": coach_done,
+		"review_asks": review_asks, "review_asked_at": review_asked_at,
 	}
 	var tmp: String = PATH + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -148,6 +159,11 @@ func _load() -> void:
 	reminder_seed = int(d.get("reminder_seed", 0))
 	reminder_asks = int(d.get("reminder_asks", 0))
 	reminder_asked_at = int(d.get("reminder_asked_at", 0))
+	large_text = bool(d.get("large_text", false))
+	colour_help = bool(d.get("colour_help", false))
+	coach_done = bool(d.get("coach_done", false))
+	review_asks = int(d.get("review_asks", 0))
+	review_asked_at = int(d.get("review_asked_at", 0))
 	last_world = clampi(int(d.get("world", 1)), 1, Levels.WORLD_COUNT)
 
 

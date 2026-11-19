@@ -258,3 +258,68 @@ func show_privacy_options() -> void:
 
 func open_privacy_policy() -> void:
 	OS.shell_open(PRIVACY_URL)
+
+
+# --- Rate, share, feedback -----------------------------------------------------
+# Android goes through the game's own plugin (android/reminders_plugin,
+# "BoomletsReminders"): the share sheet, the Play Store app and Play's in-app
+# review sheet. Elsewhere Rate and Share open the store page in the browser.
+
+const PACKAGE: String = "com.manpreetgugga.boomlets"
+const STORE_URL: String = "https://play.google.com/store/apps/details?id=" + PACKAGE
+const FEEDBACK_EMAIL: String = "manpreetsingh4501@gmail.com"
+const SHARE_LINE: String = "I'm popping pods and outsmarting critters in Boomlets! Try it: "
+## Play's review sheet: asked for at most this many times, this many days
+## apart, and only after a world's boss is beaten for the first time.
+const REVIEW_MAX_ASKS: int = 3
+const REVIEW_GAP_DAYS: int = 30
+
+
+func _plugin() -> Object:
+	if OS.get_name() == "Android" and Engine.has_singleton("BoomletsReminders"):
+		return Engine.get_singleton("BoomletsReminders")
+	return null
+
+
+## The Settings card's Rate button: the game's page in the Play Store.
+func open_store_page() -> void:
+	event("rate_tapped")
+	if _plugin() != null:
+		_plugin().openStorePage()
+	else:
+		OS.shell_open(STORE_URL)
+
+
+## The Settings card's Share button: Android's share sheet with a line and
+## the store link.
+func share_game() -> void:
+	event("share_tapped")
+	if _plugin() != null:
+		_plugin().shareText("Boomlets", SHARE_LINE + STORE_URL)
+	else:
+		OS.shell_open(STORE_URL)
+
+
+## The Settings card's Send feedback button: an email to the developer.
+func send_feedback() -> void:
+	event("feedback_tapped")
+	var version := str(ProjectSettings.get_setting("application/config/version", ""))
+	var subject: String = ("Boomlets feedback (v%s, %s)" % [version, OS.get_name()]).uri_encode()
+	OS.shell_open("mailto:%s?subject=%s" % [FEEDBACK_EMAIL, subject])
+
+
+## After a world's boss is beaten for the first time: asks Google Play for
+## its in-app review sheet, a few times at most and weeks apart. Play itself
+## decides whether the sheet shows (it never does outside Play installs).
+## No question comes first: every player gets the same neutral sheet.
+func maybe_ask_review() -> void:
+	if _plugin() == null or ad_showing:
+		return
+	var now: int = int(Time.get_unix_time_from_system())
+	if Save.review_asks >= REVIEW_MAX_ASKS or now - Save.review_asked_at < REVIEW_GAP_DAYS * 86400:
+		return
+	Save.review_asks += 1
+	Save.review_asked_at = now
+	Save.write()
+	event("review_asked", {"ask": Save.review_asks})
+	_plugin().requestReview()

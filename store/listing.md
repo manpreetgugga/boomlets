@@ -1,33 +1,47 @@
 # Boomlets: Google Play store listing
 
-**App name** (30 max): Boomlets
+**App name** (30 max, 26 used): Boomlets: Pod Blast Puzzle
 
 **Short description** (80 max, 78 used):
 
-Drop fizzy pods, blast crates and outsmart critters across 25 floating worlds.
+Drop pods, blast crates and outsmart critters in a cozy 3D puzzle arcade game.
 
-**Full description** (4000 max):
+**Full description** (4000 max, 1737 used):
 
 Pop pods. Blast crates. Outsmart the critters!
 
-Help Pip, a little sprout with a big fizz, clear twenty-five floating worlds. Drop a fizzy pod, step back, and watch it pop in a plus-shaped blast that breaks crates, sets off other pods and sends critters packing. Pop every critter to open the exit, then hop on it before the clock runs out.
+Boomlets is a cozy 3D puzzle arcade game. Help Pip, a little sprout with a big fizz, clear 25 floating worlds. Drop a fizzy pod, step back, and watch it pop in a plus-shaped blast that breaks crates, sets off other pods and sends critters packing. Pop every critter to open the exit, then hop on it before the clock runs out.
 
-EASY TO PICK UP
-• Tap a tile and Pip walks there.
-• Double-tap anywhere to drop a pod.
-• Finish quickly for three stars.
+WHY YOU'LL LIKE IT
+• One-finger controls: tap a tile to walk, double-tap to drop a pod
+• 150 handcrafted levels across 25 themed worlds
+• 25 boss battles, from Captain Clawdia to the Star Owl
+• 450 stars to collect: finish fast for three stars
+• Short levels that fit a coffee break
+• Plays offline with no account: your progress stays on your phone
 
-25 WORLDS, EACH WITH ITS OWN TWIST
-Every world brings a new idea to play with: conveyor belts and warp pads, tides that flood and drain, slippery ice, light gates, turnstiles, mirrors and prisms that bend blasts, wind gusts, lava vents, bramble hedges that grow back, spooky lanterns, springboards, stepping stones that swap on the beat, magnets, folding paper panels, book stacks to push, paint crates, toppling dominoes, splitting slimes, arcade wrap-around edges, echoing shell stones, orbiting asteroids, changing seasons, a mirrored shadow twin and starlight bridges in the sky.
-
-150 LEVELS AND 25 BOSSES
-Six levels per world, each ending in a boss fight against characters like Captain Clawdia, Sir Cuckoo, the Geode Golem, King Slime and the Star Owl. Beat a boss to open the next world. There are 450 stars to collect.
+A NEW TWIST IN EVERY WORLD
+• Conveyor belts, warp pads and springboards
+• Tides that flood and drain, slippery ice and wind gusts
+• Mirrors and prisms that bend blasts, light gates and turnstiles
+• Lava vents, bramble hedges that grow back and spooky lanterns
+• Magnets, toppling dominoes, splitting slimes and wrap-around arcade edges
+• Orbiting asteroids, changing seasons, a mirrored shadow twin and starlight bridges
 
 POWER-UPS
-Break crates to find extra pods, longer blasts, speed boots, a kick to send pods sliding, a shield and extra hearts.
+• Extra pods and longer blasts
+• Speed boots and a kick to send pods sliding
+• A shield and extra hearts
+• A rare Pod Party: drop five pods at once
+
+FRIENDLY FOR EVERY PLAYER
+• A guided first level and a How to play page
+• Large text option
+• Colour-blind help: danger tiles get stripes, so they never rely on colour alone
+• Vibration, sound and music on or off
 
 COZY AND CRISP
-Soft clay-and-glass 3D worlds, cheerful music for every world, and short levels that fit a coffee break. No account needed. Your progress stays on your phone.
+Soft clay-and-glass 3D worlds and cheerful music for every world.
 
 Boomlets is free to play with optional ads: watch a short ad for an extra life when you run out, plus an occasional ad between levels.
 

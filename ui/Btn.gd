@@ -91,8 +91,19 @@ func _draw() -> void:
 		if icon != &"":
 			Ui.draw_icon(self, icon, Vector2(size.y * 0.55, size.y * 0.5), size.y * 0.42, ink)
 			x0 = size.y * 0.35
-		var tw: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		draw_string(f, Vector2(x0 + (size.x - x0 - tw) * 0.5, size.y * 0.5 + font_size * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+		# Bigger with the Large text setting, smaller if it would not fit.
+		var fs: int = Ui.ts(font_size)
+		# Text never runs into the icon: it starts past it when it is long.
+		var clear: float = size.y * 0.88 if icon != &"" else size.y * 0.4
+		var room: float = size.x - clear - size.y * 0.3
+		var tw: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		while tw > room and fs > 18:
+			fs -= 1
+			tw = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var tx: float = x0 + (size.x - x0 - tw) * 0.5
+		if icon != &"":
+			tx = maxf(tx, clear)
+		draw_string(f, Vector2(tx, size.y * 0.5 + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	var below: float = size.y + 6.0
 	if stars >= 0:
 		for k in 3:
@@ -100,5 +111,6 @@ func _draw() -> void:
 		below += 30.0
 	if caption != "":
 		var f2: Font = Ui.font(800)
-		var cw: float = f2.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		draw_string(f2, Vector2((size.x - cw) * 0.5, below + 26), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Ui.INK)
+		var cs: int = Ui.ts(24)
+		var cw: float = f2.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, cs).x
+		draw_string(f2, Vector2((size.x - cw) * 0.5, below + 2 + cs), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, cs, Ui.INK)

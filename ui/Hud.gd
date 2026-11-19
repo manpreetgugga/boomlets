@@ -20,6 +20,19 @@ const DOUBLE_TAP_DIST: float = 120.0
 const AD_LIVES: int = 3
 ## Seconds the "Pod Party!" call-out shows after one is picked up.
 const PARTY_SHOW: float = 2.6
+## Seconds the "Exit open!" call-out shows once the last critter pops.
+const EXIT_SHOW: float = 2.4
+## The first-run coach on 1-1: one step at a time, each waiting for the
+## player to do it (see _update_coach).
+const COACH: Array[String] = [
+	"Tap a tile to walk there",
+	"Double-tap to drop a fizz pod!",
+	"Lit tiles are about to blast.\nStay clear!",
+	"Pop every critter\nto open the exit!",
+]
+## A coach step shows at least this long, so one that is done at once
+## (a double tap does steps 1 and 2) still gets read.
+const COACH_MIN: float = 0.8
 
 var arena: Arena
 ## Whether the win card offers Next: another level in this world, or the
@@ -53,6 +66,20 @@ var _ad_lives: int = 0
 var _shown: Array = []
 ## Panel styles by colour, radius and shadow, made once instead of per draw.
 var _styles: Dictionary = {}
+## The coach step showing (-1: none), how long it has shown, the tile the
+## first step points at and whether Pip has been sent walking yet.
+var coach_step: int = -1
+var _coach_t: float = 0.0
+var _coach_cell: Vector2i = Arena.NO_CELL
+var _coach_walked: bool = false
+## Seconds since the exit opened (its call-out), the critter count last
+## seen and the seconds since it last went down (the counter's bounce).
+var _exit_t: float = 99.0
+var _exit_seen: bool = false
+var _critters_seen: int = -1
+var _crit_pop_t: float = 99.0
+## Stars on the clear card that have chimed so far.
+var _chimed: int = 0
 
 
 func _ready() -> void:
@@ -68,6 +95,9 @@ func _ready() -> void:
 	arena.won.connect(_on_won)
 	arena.lost.connect(_on_lost)
 	arena.powered_up.connect(_on_powered_up)
+	_critters_seen = arena.critters_left()
+	if arena.world_id == 1 and arena.level_id == 1 and not Save.coach_done and Save.total_stars() == 0:
+		_start_coach()
 
 
 func _on_powered_up(kind: StringName) -> void:
@@ -122,6 +152,7 @@ func tap(pos: Vector2) -> void:
 	arena.walk_to_screen(pos)
 	_ripples.append({"pos": pos, "t": 0.0, "pod": false})
 	_tip_t = maxf(_tip_t, 3.6)
+	_coach_walked = true
 
 
 func _press_pod() -> void:
@@ -132,6 +163,19 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_tip_t += delta
 	_party_t += delta
+	_exit_t += delta
+	_crit_pop_t += delta
+	if arena != null:
+		if arena.exit_open and not _exit_seen:
+			_exit_seen = true
+			if arena.state == &"play":
+				_exit_t = 0.0
+		var left: int = arena.critters_left()
+		if left < _critters_seen:
+			_crit_pop_t = 0.0
+		_critters_seen = left
+	_update_coach(delta)
+	_chime_stars()
 	var live: Array[Dictionary] = []
 	for r: Dictionary in _ripples:
 		r["t"] += delta
@@ -154,6 +198,8 @@ func _needs_redraw() -> bool:
 		return false
 	if not _ripples.is_empty() or (_tip_t < 4.6 and arena.data.has("tip")) or _party_t < PARTY_SHOW + 0.1:
 		return true
+	if coach_step >= 0 or _exit_t < EXIT_SHOW + 0.1 or _crit_pop_t < 0.4:
+		return true
 	var left: float = arena.time_left()
 	var blink: bool = left < 30.0 and arena.state == &"play" and fmod(_clock, 0.5) < 0.3
 	var now: Array = [int(ceil(left)), blink, arena.stars_for_time(arena.elapsed), arena.exit_open,
@@ -175,6 +221,7 @@ func _feed_input() -> void:
 	var ky: int = int(Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
 	if kx != 0 or ky != 0:
 		_tip_t = maxf(_tip_t, 3.6)
+		_coach_walked = true
 		var h := Vector2i(kx, 0)
 		var v := Vector2i(0, ky)
 		if kx != 0:
@@ -217,6 +264,32 @@ func _text(t: String, at: Vector2, font_size: int, color: Color, weight: int = 9
 	draw_string(f, Vector2(x, at.y + font_size * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
+## The biggest size up to [param font_size] at which [param t] fits in
+## [param max_w] (the Large text setting can make a line too long).
+func _fit(t: String, font_size: int, max_w: float, weight: int = 900) -> int:
+	var f: Font = Ui.font(weight)
+	var fs: int = font_size
+	while fs > 14 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
+		fs -= 1
+	return fs
+
+
+## A centred banner sized to its text (at least 600 wide, never past the
+## screen edges); [param extra] adds room under the lines. Returns its rect.
+func _banner(lines: PackedStringArray, y: float, font_size: int, fill: Color, ink: Color, extra: float = 0.0) -> Rect2:
+	var f: Font = Ui.font(800)
+	var tw: float = 0.0
+	for l: String in lines:
+		tw = maxf(tw, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	var line_h: float = round(font_size * 1.43)
+	var bw: float = minf(maxf(600.0, tw + 60.0), size.x - 24.0)
+	var r := Rect2(Vector2(size.x * 0.5 - bw * 0.5, y), Vector2(bw, 30.0 + lines.size() * line_h + extra))
+	_pill(r, fill, 30, false)
+	for i in lines.size():
+		_text(lines[i], r.position + Vector2(bw * 0.5, 15.0 + line_h * (i + 0.5)), _fit(lines[i], font_size, bw - 40.0, 800), ink, 800)
+	return r
+
+
 func _draw() -> void:
 	if arena == null:
 		return
@@ -224,7 +297,8 @@ func _draw() -> void:
 	# Info card: level, timer and the stars a finish now would earn.
 	var card := Rect2(Vector2(w * 0.5 - 190, 30), Vector2(380, 124))
 	_pill(card, Ui.CREAM, 34)
-	_text("%d-%d  %s" % [arena.world_id, arena.level_id, arena.data["name"]], card.position + Vector2(190, 26), 24, Ui.INK_SOFT, 800)
+	var head: String = "%d-%d  %s" % [arena.world_id, arena.level_id, arena.data["name"]]
+	_text(head, card.position + Vector2(190, 26), _fit(head, Ui.ts(24), 356.0, 800), Ui.INK_SOFT, 800)
 	var left: float = arena.time_left()
 	var hurry: bool = left < 30.0 and arena.state == &"play"
 	var tcol: Color = Ui.RED if hurry and fmod(_clock, 0.5) < 0.3 else Ui.INK
@@ -236,7 +310,7 @@ func _draw() -> void:
 	var par: float = float(arena.data.get("par", 90))
 	var goal: float = par if now >= 3 else par * 1.6
 	var note: String = "3 stars to %s" % Ui.time_text(par) if now >= 3 else ("2 stars to %s" % Ui.time_text(goal) if now == 2 else "finish for 1 star")
-	_text(note, card.position + Vector2(276, 102), 19, Ui.INK_SOFT, 800)
+	_text(note, card.position + Vector2(276, 102), _fit(note, Ui.ts(19), 196.0, 800), Ui.INK_SOFT, 800)
 
 	# Critters left, or the open exit.
 	var cc := Rect2(Vector2(w - 124, 30), Vector2(100, 96))
@@ -245,9 +319,13 @@ func _draw() -> void:
 		_text("EXIT", cc.get_center() + Vector2(0, -12), 26, Ui.INK)
 		_text("open!", cc.get_center() + Vector2(0, 18), 20, Ui.INK, 800)
 	else:
+		# A little bounce each time a critter pops.
+		var bump: float = 1.0 + 0.22 * sin(clampf(_crit_pop_t / 0.35, 0.0, 1.0) * PI)
+		draw_set_transform(cc.get_center() * (1.0 - bump), 0.0, Vector2(bump, bump))
 		_pill(cc, Ui.CREAM, 34)
 		Ui.draw_icon(self, &"critter", cc.get_center() + Vector2(-22, 0), 40, Ui.PINK)
 		_text(str(arena.critters_left()), cc.get_center() + Vector2(24, 2), 40, Ui.INK)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Power-up chips.
 	var speed_level: int = int(round((arena.speed - Arena.BASE_SPEED) / Arena.SPEED_STEP)) + 1
@@ -277,17 +355,28 @@ func _draw() -> void:
 		var seg: float = (bar.size.x - 12.0) / arena.boss_max_hp
 		for k in arena.boss.hp:
 			_pill(Rect2(bar.position + Vector2(6 + k * seg, 5), Vector2(seg - 4, 20)), Ui.RED, -1, false)
-		_text(arena.kit.boss_name(), bar.position + Vector2(200, -16), 20, Ui.INK, 900)
+		_text(arena.kit.boss_name(), bar.position + Vector2(200, -16), Ui.ts(20), Ui.INK, 900)
 
 	# The level's tip, for the first few seconds.
-	if _tip_t < 4.5 and arena.data.has("tip"):
+	var callout: bool = _exit_t < EXIT_SHOW or _party_t < PARTY_SHOW
+	if _tip_t < 4.5 and arena.data.has("tip") and coach_step < 0 and not callout:
 		var a: float = clampf((4.5 - _tip_t) / 0.5, 0.0, 1.0) * clampf(_tip_t / 0.3, 0.0, 1.0)
-		var lines: PackedStringArray = String(arena.data["tip"]).split("\n")
-		var th: float = 30.0 + lines.size() * 40.0
-		var tr := Rect2(Vector2(w * 0.5 - 300, 250), Vector2(600, th))
-		_pill(tr, Color(Ui.CREAM, 0.95 * a), 30, false)
-		for i in lines.size():
-			_text(lines[i], tr.position + Vector2(300, 35 + i * 40), 28, Color(Ui.INK, a), 800)
+		_banner(String(arena.data["tip"]).split("\n"), 250.0, Ui.ts(28), Color(Ui.CREAM, 0.95 * a), Color(Ui.INK, a))
+
+	if coach_step >= 0 and _party_t >= PARTY_SHOW:
+		_draw_coach()
+
+	# "Exit open!" for a moment once the last critter pops.
+	if _exit_t < EXIT_SHOW:
+		var a: float = clampf((EXIT_SHOW - _exit_t) / 0.4, 0.0, 1.0)
+		var pop: float = 1.0 + 0.18 * sin(clampf(_exit_t / 0.3, 0.0, 1.0) * PI)
+		var at := Vector2(w * 0.5, 360.0 if arena.boss != null else 300.0)
+		var sub: String = "Walk onto the glowing pad"
+		var sub_size: int = Ui.ts(26)
+		var bw: float = maxf(Ui.font(800).get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x + 64.0, 380.0)
+		_pill(Rect2(at - Vector2(bw * 0.5, 62) * pop, Vector2(bw, 124) * pop), Color(Ui.MINT, 0.96 * a), 40.0 * pop, false)
+		_text("Exit open!", at + Vector2(0, -20) * pop, int(44 * pop), Color(Ui.INK, a), 900)
+		_text(sub, at + Vector2(0, 32) * pop, int(sub_size * pop), Color(Ui.INK, a), 800)
 
 	# "Pod Party!" for a moment after one is picked up: pops in, fades out.
 	if _party_t < PARTY_SHOW:
@@ -297,7 +386,8 @@ func _draw() -> void:
 		_pill(Rect2(at - Vector2(210, 66) * pop, Vector2(420, 132) * pop), Color(Ui.YELLOW, 0.96 * a), 40.0 * pop, false)
 		for i in Arena.PARTY_PODS:
 			Ui.draw_icon(self, &"pod", at + Vector2((i - (Arena.PARTY_PODS - 1) * 0.5) * 48.0, -26) * pop, 40.0 * pop, Color(Ui.INK, a))
-		_text("Pod Party!  %d pods at once" % Arena.PARTY_PODS, at + Vector2(0, 34) * pop, int(28 * pop), Color(Ui.INK, a), 900)
+		var party: String = "Pod Party!  %d pods at once" % Arena.PARTY_PODS
+		_text(party, at + Vector2(0, 34) * pop, int(_fit(party, Ui.ts(28), 400.0, 900) * pop), Color(Ui.INK, a), 900)
 
 	# A soft ripple where the finger landed: white for a walk, a bigger
 	# apricot one for a pod.
@@ -309,12 +399,100 @@ func _draw() -> void:
 		draw_arc(r["pos"], rad, 0.0, TAU, 40, Color(col, (1.0 - u) * 0.9), 6.0 if big else 4.0, true)
 
 
+# --- First-run coach (1-1 only, until it is finished once) ------------------
+
+func _start_coach() -> void:
+	coach_step = 0
+	_coach_t = 0.0
+	_coach_walked = false
+	_coach_cell = _pick_coach_cell()
+
+
+## A floor tile a couple of steps from Pip for the first step to point at.
+func _pick_coach_cell() -> Vector2i:
+	var h: Vector2i = arena.hero_cell()
+	for o: Vector2i in [Vector2i(0, -2), Vector2i(0, -3), Vector2i(1, -2), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, -1), Vector2i(1, 0)]:
+		if arena.tile(h + o) == Arena.FLOOR:
+			return h + o
+	return Arena.NO_CELL
+
+
+## Moves the coach on once the player has done what the step asks: walk,
+## drop a pod, let it blast, then a last word on the goal.
+func _update_coach(delta: float) -> void:
+	if coach_step < 0 or arena == null:
+		return
+	if arena.state == &"won":
+		_finish_coach()
+		return
+	if arena.state == &"lost":
+		# Shown again on the next try; only a finished run counts.
+		coach_step = -1
+		return
+	if arena.state != &"play" or _card != null:
+		return
+	_coach_t += delta
+	match coach_step:
+		0:
+			if arena.pods_out > 0:
+				_next_coach(2)
+			elif _coach_walked and _coach_t > COACH_MIN:
+				_next_coach(1)
+		1:
+			if arena.pods_out > 0:
+				_next_coach(2)
+		2:
+			if arena.exit_open:
+				_finish_coach()
+			elif arena.pods_out == 0 and _coach_t > COACH_MIN:
+				_next_coach(3)
+		3:
+			if arena.exit_open or _coach_t > 4.0:
+				_finish_coach()
+
+
+func _next_coach(step: int) -> void:
+	coach_step = step
+	_coach_t = 0.0
+
+
+func _finish_coach() -> void:
+	coach_step = -1
+	if not Save.coach_done:
+		Save.coach_done = true
+		Save.write()
+
+
+func _draw_coach() -> void:
+	var a: float = clampf(_coach_t / 0.25, 0.0, 1.0)
+	var r: Rect2 = _banner(COACH[coach_step].split("\n"), 250.0, Ui.ts(30), Color(Ui.YELLOW, 0.96 * a), Color(Ui.INK, a), 18.0)
+	# Which step of four this is.
+	for k in COACH.size():
+		var dc := Vector2(size.x * 0.5 + (k - (COACH.size() - 1) * 0.5) * 22.0, r.end.y - 22.0)
+		draw_circle(dc, 5.0, Color(Ui.INK, (0.8 if k == coach_step else 0.22) * a))
+	if arena.camera == null:
+		return
+	var pulse: float = 0.5 + 0.5 * sin(_clock * 5.0)
+	if coach_step == 0 and _coach_cell != Arena.NO_CELL:
+		# A finger tapping on a tile near Pip.
+		var p: Vector2 = arena.camera.unproject_position(Vector3(_coach_cell.x, 0.3, _coach_cell.y))
+		draw_arc(p, 30.0 + pulse * 10.0, 0.0, TAU, 40, Color(Ui.YELLOW, 0.95 * a), 6.0, true)
+		Ui.draw_icon(self, &"tap", p + Vector2(22, 34 - pulse * 10.0), 64, Color(Ui.INK, a))
+	elif coach_step == 1:
+		# Rings round Pip: drop it here.
+		var p: Vector2 = arena.camera.unproject_position(arena._to3(arena.hero_pos, 0.3))
+		for k in 2:
+			var u: float = fmod(_clock * 1.2 + k * 0.5, 1.0)
+			draw_arc(p, lerpf(30.0, 80.0, u), 0.0, TAU, 40, Color(Ui.YELLOW, (1.0 - u) * 0.95 * a), 6.0, true)
+
+
 # --- Cards ------------------------------------------------------------------
 
 func _open_card(title: String, buttons: Array, stars: int = -1, lines: Array = []) -> void:
 	_close_card()
 	_card_t = 0.0
 	_card_stars = stars
+	_chimed = 0
 	var dim := ColorRect.new()
 	dim.color = Color(0.16, 0.12, 0.25, 0.35)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -358,14 +536,52 @@ func _open_card(title: String, buttons: Array, stars: int = -1, lines: Array = [
 	tw.tween_property(panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## When star k (0-2) starts to grow on the clear card; it lands (and
+## chimes, and bursts) STAR_LAND later.
+const STAR_LAND: float = 0.1
+
+
+func _star_start(k: int) -> float:
+	return 0.3 + k * 0.25
+
+
 func _draw_card_stars() -> void:
 	for k in 3:
-		var appear: float = clampf((_card_t - 0.3 - k * 0.25) / 0.2, 0.0, 1.0)
+		var appear: float = clampf((_card_t - _star_start(k)) / 0.2, 0.0, 1.0)
 		var c := Vector2(200 + (k - 1) * 120, 60 - (14 if k == 1 else 0))
 		Ui.draw_icon(_star_ctrl, &"star", c, 100, Color(Ui.INK, 0.12))
 		if k < _card_stars and appear > 0.0:
+			_draw_star_burst(c, (_card_t - _star_start(k) - STAR_LAND) / 0.6)
 			var s: float = 100.0 * (1.0 + sin(appear * PI) * 0.35) * appear
 			Ui.draw_icon(_star_ctrl, &"star", c, s, Ui.STAR)
+
+
+## A soft burst behind a star as it lands, for u from 0 to 1: a white flash,
+## a gold ring that grows and thins, and eight twinkles flying out.
+func _draw_star_burst(c: Vector2, u: float) -> void:
+	if u <= 0.0 or u >= 1.0:
+		return
+	var ci: Control = _star_ctrl
+	var out: float = 1.0 - pow(1.0 - u, 3.0)
+	var fade: float = 1.0 - u
+	ci.draw_circle(c, lerpf(34.0, 62.0, out), Color(1, 1, 1, 0.6 * fade * fade))
+	ci.draw_arc(c, lerpf(40.0, 88.0, out), 0.0, TAU, 48, Color(Ui.STAR, 0.9 * fade), lerpf(10.0, 1.5, u), true)
+	var tw: Color = Color(Ui.STAR.lightened(0.45), fade)
+	for i in 8:
+		var p: Vector2 = c + Vector2.from_angle(i * TAU / 8.0 + 0.2) * lerpf(50.0, 108.0, out)
+		var s: float = lerpf(14.0, 4.0, u)
+		var q: float = s * 0.28
+		ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s), p + Vector2(q, -q), p + Vector2(s, 0), p + Vector2(q, q),
+			p + Vector2(0, s), p + Vector2(-q, q), p + Vector2(-s, 0), p + Vector2(-q, -q)]), tw)
+
+
+## A rising bell for each star as it lands on the clear card.
+func _chime_stars() -> void:
+	if _card == null or _card_stars <= 0:
+		return
+	while _chimed < _card_stars and _card_t >= _star_start(_chimed) + STAR_LAND:
+		_chimed += 1
+		Sfx.play(StringName("star_%d" % _chimed), 0.0)
 
 
 func _close_card() -> void:

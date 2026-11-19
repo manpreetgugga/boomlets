@@ -39,6 +39,10 @@ func _ready() -> void:
 	_streams[&"gate"] = _make_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.09)
 	_streams[&"boss_hit"] = _make_tone([160.0, 60.0], 0.35, 0.7, true)
 	_streams[&"fail"] = _make_arpeggio([392.0, 329.6, 261.6, 196.0], 0.16)
+	# A bell for each star landing on the clear card, rising: C6, E6, G6.
+	_streams[&"star_1"] = _make_arpeggio([1046.5], 0.0)
+	_streams[&"star_2"] = _make_arpeggio([1318.5], 0.0)
+	_streams[&"star_3"] = _make_arpeggio([1568.0], 0.0)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)

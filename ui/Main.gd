@@ -24,8 +24,11 @@ var _swipe_from: Vector2 = Vector2.INF
 ## Started by a dev argument (--world, --level, --screen): stay on that
 ## world and leave the saved one be.
 var _dev: bool = false
-## The Privacy card over the menu, while it is open.
-var _privacy: Control = null
+## Cards open over the menu (Settings, How to play, Privacy, the exit
+## card), newest last; Android's back closes the top one.
+var _overlays: Array[Control] = []
+## The menu's root control, while the menu is up.
+var _menu_root: Control = null
 ## The menu's reminders bell, while the menu is up.
 var _bell: Btn = null
 ## Phones: the 3D scene's render scale, and how long the game has run slow.
@@ -198,6 +201,7 @@ func _show_menu() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(root)
+	_menu_root = root
 
 	_title = Ui.outlined(Ui.label("BOOMLETS", 118, Ui.YELLOW, 900), Ui.INK, 30)
 	_title.add_theme_color_override(&"font_shadow_color", Color(Ui.INK, 0.35))
@@ -244,7 +248,7 @@ func _show_menu() -> void:
 	var sound := Btn.make("", &"sound", Vector2(104, 104))
 	sound.dimmed = not Save.sound_on
 	sound.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	sound.position = Vector2(-286, -200)
+	sound.position = Vector2(-312, -200)
 	sound.pressed.connect(func() -> void:
 		Save.sound_on = not Save.sound_on
 		sound.dimmed = not Save.sound_on
@@ -254,7 +258,7 @@ func _show_menu() -> void:
 	var music := Btn.make("", &"music", Vector2(104, 104))
 	music.dimmed = not Save.music_on
 	music.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	music.position = Vector2(-130, -200)
+	music.position = Vector2(-182, -200)
 	music.pressed.connect(func() -> void:
 		Save.music_on = not Save.music_on
 		music.dimmed = not Save.music_on
@@ -265,7 +269,7 @@ func _show_menu() -> void:
 	# Play reminders: dimmed while they are off (or not allowed by the phone).
 	_bell = Btn.make("", &"bell", Vector2(104, 104))
 	_bell.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_bell.position = Vector2(26, -200)
+	_bell.position = Vector2(-52, -200)
 	_bell.pressed.connect(func() -> void:
 		if Reminders.bell_on():
 			Reminders.turn_off()
@@ -276,9 +280,15 @@ func _show_menu() -> void:
 
 	var privacy := Btn.make("", &"privacy", Vector2(104, 104))
 	privacy.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	privacy.position = Vector2(182, -200)
+	privacy.position = Vector2(78, -200)
 	privacy.pressed.connect(_show_privacy.bind(root))
 	root.add_child(privacy)
+
+	var settings := Btn.make("", &"gear", Vector2(104, 104))
+	settings.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	settings.position = Vector2(208, -200)
+	settings.pressed.connect(_show_settings.bind(root))
+	root.add_child(settings)
 
 
 func _update_bell() -> void:
@@ -289,23 +299,7 @@ func _update_bell() -> void:
 ## The Privacy card: what the game collects, the player's own switches for
 ## play stats and crash reports, Google's ad-consent choices (where they apply) and the policy.
 func _show_privacy(root: Control) -> void:
-	var dim := ColorRect.new()
-	dim.color = Color(0.16, 0.12, 0.25, 0.35)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(dim)
-	_privacy = dim
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dim.add_child(center)
-	var panel := Ui.card(Ui.CREAM, 44)
-	panel.custom_minimum_size = Vector2(560, 0)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 16)
-	panel.add_child(box)
-	box.add_child(Ui.label("Privacy", 54, Ui.INK, 900))
+	var box := _overlay(root, "Privacy")
 	var about := Ui.label("Boomlets has no accounts and never asks for your name. "
 		+ "It shows ads from Google AdMob, and sends anonymous play stats "
 		+ "(like which levels are tricky) and crash reports to Google Firebase. "
@@ -338,14 +332,181 @@ func _show_privacy(root: Control) -> void:
 	policy.pressed.connect(Services.open_privacy_policy)
 	buttons.append(policy)
 	var close := Btn.make("Close", &"", Vector2(440, 88), Ui.YELLOW)
-	close.pressed.connect(dim.queue_free)
+	close.pressed.connect(_close_top)
 	buttons.append(close)
+	_add_buttons(box, buttons)
+	box.add_child(_studio_credit())
+
+
+## A dimmed card over [param root] with [param title]; returns its column for
+## the content. Android's back (or [method _close_top]) closes it.
+func _overlay(root: Control, title: String, width: float = 560.0) -> VBoxContainer:
+	var dim := ColorRect.new()
+	dim.color = Color(BACKDROP_DIM, 0.35)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(dim)
+	_overlays.append(dim)
+	dim.tree_exiting.connect(func() -> void: _overlays.erase(dim))
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(center)
+	var panel := Ui.card(Ui.CREAM, 44)
+	panel.custom_minimum_size = Vector2(width, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", 14)
+	panel.add_child(box)
+	box.add_child(Ui.label(title, 54, Ui.INK, 900))
+	panel.resized.connect(func() -> void: panel.pivot_offset = panel.size * 0.5)
+	panel.scale = Vector2(0.92, 0.92)
+	panel.create_tween().tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return box
+
+
+## Closes the card on top; false when none was open.
+func _close_top() -> bool:
+	while not _overlays.is_empty():
+		var top: Control = _overlays.pop_back()
+		if is_instance_valid(top) and not top.is_queued_for_deletion():
+			top.queue_free()
+			return true
+	return false
+
+
+func _add_buttons(box: VBoxContainer, buttons: Array[Btn]) -> void:
 	for b: Btn in buttons:
 		b.font_size = 34
 		var holder := CenterContainer.new()
 		holder.add_child(b)
 		box.add_child(holder)
-	box.add_child(_studio_credit())
+
+
+## An On/Off row for the Settings card: mint while on.
+func _toggle(icon: StringName, what: String, is_on: Callable, set_on: Callable) -> Btn:
+	var b := Btn.make("", icon, Vector2(460, 84))
+	var show := func() -> void:
+		var on: bool = is_on.call()
+		b.text = "%s: %s" % [what, "On" if on else "Off"]
+		b.color = Ui.MINT if on else Ui.CREAM.darkened(0.06)
+		b.queue_redraw()
+	show.call()
+	b.pressed.connect(func() -> void:
+		set_on.call(not bool(is_on.call()))
+		if is_instance_valid(b) and not b.is_queued_for_deletion():
+			show.call())
+	return b
+
+
+## The Settings card (gear on the menu): vibration, text size, colour-blind
+## help, how to play, and rating, sharing or emailing about the game.
+func _show_settings(root: Control) -> void:
+	var box := _overlay(root, "Settings")
+	var buttons: Array[Btn] = []
+	buttons.append(_toggle(&"vibrate", "Vibration", func() -> bool: return Save.haptics_on, func(on: bool) -> void:
+		Save.haptics_on = on
+		Save.write()
+		Save.buzz(40)))
+	buttons.append(_toggle(&"text", "Large text", func() -> bool: return Save.large_text, func(on: bool) -> void:
+		Save.large_text = on
+		Save.write()
+		# Rebuild the menu and this card at the new size.
+		_show_menu()
+		_show_settings(_menu_root)))
+	buttons.append(_toggle(&"eye", "Colour-blind help", func() -> bool: return Save.colour_help, func(on: bool) -> void:
+		Save.colour_help = on
+		Save.write()))
+	var how := Btn.make("How to play", &"help", Vector2(460, 84))
+	how.pressed.connect(func() -> void: _show_how_to(root))
+	buttons.append(how)
+	var rate := Btn.make("Rate Boomlets", &"star", Vector2(460, 84))
+	rate.pressed.connect(Services.open_store_page)
+	buttons.append(rate)
+	var share := Btn.make("Share Boomlets", &"share", Vector2(460, 84))
+	share.pressed.connect(Services.share_game)
+	buttons.append(share)
+	var mail := Btn.make("Send feedback", &"mail", Vector2(460, 84))
+	mail.pressed.connect(Services.send_feedback)
+	buttons.append(mail)
+	var close := Btn.make("Close", &"", Vector2(460, 84), Ui.YELLOW)
+	close.pressed.connect(_close_top)
+	buttons.append(close)
+	_add_buttons(box, buttons)
+	var note := Ui.label("Colour-blind help puts stripes on the tiles a pod will blast.", 22, Ui.INK_SOFT, 800)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(480, 0)
+	box.add_child(note)
+
+
+## How to play (Settings card): the rules and the power-ups.
+func _show_how_to(root: Control) -> void:
+	var box := _overlay(root, "How to play", 600.0)
+	var rules: Array = [
+		[&"tap", Ui.INK, "Tap a tile and Pip walks there."],
+		[&"pod", Ui.INK, "Double-tap anywhere to drop a fizz pod."],
+		[&"fire", Models.FLAME, "Pods pop in a plus shape. Lit tiles are about to blast: stay clear!"],
+		[&"critter", Ui.PINK, "Pop every critter, then walk onto the open exit."],
+		[&"star", Ui.STAR, "Finish quickly for three stars."],
+	]
+	for r: Array in rules:
+		box.add_child(_icon_row(r[0], r[1], r[2], 28, 470.0))
+	var head := Ui.label("Power-ups from crates", 32, Ui.INK, 900)
+	box.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override(&"h_separation", 12)
+	grid.add_theme_constant_override(&"v_separation", 6)
+	var ups: Array = [
+		[&"pod", Ui.INK, "Extra pod"], [&"fire", Models.FLAME, "Longer blasts"],
+		[&"speed", Color("#4FB477"), "Faster Pip"], [&"kick", Ui.RED, "Kick pods"],
+		[&"shield", Color("#8FB8F0"), "Blocks a hit"], [&"heart", Ui.RED, "Extra life"],
+	]
+	for u: Array in ups:
+		grid.add_child(_icon_row(u[0], u[1], u[2], 24, 190.0))
+	var holder := CenterContainer.new()
+	holder.add_child(grid)
+	box.add_child(holder)
+	var close := Btn.make("Got it", &"", Vector2(440, 88), Ui.YELLOW)
+	close.pressed.connect(_close_top)
+	var list: Array[Btn] = [close]
+	_add_buttons(box, list)
+
+
+## An icon in a soft circle and a line of text beside it.
+func _icon_row(icon: StringName, tint: Color, text: String, size: int, text_w: float) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var badge := Control.new()
+	var d: float = 56.0 if size >= 28 else 46.0
+	badge.custom_minimum_size = Vector2(d, d)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.draw.connect(func() -> void:
+		badge.draw_circle(badge.size * 0.5, d * 0.5, Ui.CREAM.darkened(0.08))
+		Ui.draw_icon(badge, icon, badge.size * 0.5, d * 0.62, tint))
+	row.add_child(badge)
+	var l := Ui.label(text, size, Ui.INK, 800)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(text_w, 0)
+	row.add_child(l)
+	return row
+
+
+## Back on the menu: asks before leaving, so a stray back press does not
+## close the game.
+func _ask_leave(root: Control) -> void:
+	var box := _overlay(root, "Leave Boomlets?")
+	box.add_child(Ui.label("Your progress is saved.", 28, Ui.INK_SOFT, 800))
+	var stay := Btn.make("Cancel", &"", Vector2(440, 92), Ui.YELLOW)
+	stay.pressed.connect(_close_top)
+	var go := Btn.make("Exit", &"", Vector2(440, 92))
+	go.pressed.connect(func() -> void:
+		_close_top()
+		_leave())
+	var list: Array[Btn] = [stay, go]
+	_add_buttons(box, list)
 
 
 ## The studio line at the foot of the Privacy card: the Kpstn Studios mark,
@@ -741,6 +902,13 @@ func _start_level(n: int) -> void:
 	Services.level_started(w, l)
 	arena.won.connect(func(stars: int, seconds: float) -> void:
 		_losses.erase(tries_key)
+		# A world's boss beaten for the first time (this runs before the HUD
+		# records the stars): once they have landed on the card, Google Play
+		# may show its review sheet.
+		if l == Levels.count(w) and Save.stars_for(w, l) == 0 and not _dev:
+			get_tree().create_timer(2.4).timeout.connect(func() -> void:
+				if screen == &"game" and arena == a and not _busy:
+					Services.maybe_ask_review())
 		Services.level_won(w, l, stars, seconds, a.deaths))
 	arena.lost.connect(func(reason: String) -> void:
 		_losses[tries_key] = int(_losses.get(tries_key, 0)) + 1
@@ -797,10 +965,12 @@ func _back() -> void:
 		&"map":
 			_go(_show_menu)
 		&"menu":
-			if is_instance_valid(_privacy):
-				_privacy.queue_free()
-			else:
-				_leave()
+			# Back closes the card on top; with none open it asks first.
+			if not _close_top():
+				if is_instance_valid(_menu_root) and not _menu_root.is_queued_for_deletion():
+					_ask_leave(_menu_root)
+				else:
+					_leave()
 
 
 ## Back on the menu. On Android the game goes to the background, like the

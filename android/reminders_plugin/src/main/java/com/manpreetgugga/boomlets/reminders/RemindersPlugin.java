@@ -162,6 +162,68 @@ public class RemindersPlugin extends GodotPlugin {
         return s;
     }
 
+    // --- Sharing and rating (Settings card, core/Services.gd) ---------------
+
+    /** Opens Android's share sheet with [text] (a line and the store link). */
+    @UsedByGodot
+    public void shareText(String title, String text) {
+        Activity a = getActivity();
+        if (a == null) {
+            return;
+        }
+        runOnUiThread(() -> {
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, title)
+                        .putExtra(Intent.EXTRA_TEXT, text);
+                a.startActivity(Intent.createChooser(send, title));
+            } catch (RuntimeException ignored) {
+                // No app can share text: nothing to do.
+            }
+        });
+    }
+
+    /** Opens the game's page in the Play Store app, or in the browser without it. */
+    @UsedByGodot
+    public void openStorePage() {
+        Activity a = getActivity();
+        if (a == null) {
+            return;
+        }
+        String pkg = a.getPackageName();
+        runOnUiThread(() -> {
+            try {
+                Intent store = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg))
+                        .setPackage("com.android.vending");
+                a.startActivity(store);
+            } catch (RuntimeException noStore) {
+                try {
+                    a.startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
+                } catch (RuntimeException ignored) {
+                    // No browser either.
+                }
+            }
+        });
+    }
+
+    /** Asks Google Play for its in-app review sheet; Play decides whether it shows. */
+    @UsedByGodot
+    public void requestReview() {
+        Activity a = getActivity();
+        if (a == null) {
+            return;
+        }
+        runOnUiThread(() -> {
+            try {
+                Review.request(a);
+            } catch (Throwable ignored) {
+                // Review library missing or Play services unavailable: skip it.
+            }
+        });
+    }
+
     /** Test builds: posts one reminder right away. */
     @UsedByGodot
     public void showNow(String title, String body) {

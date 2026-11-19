@@ -19,6 +19,9 @@ func _exit_tree() -> void:
 
 class AndroidExport extends EditorExportPlugin:
 	const AAR: String = "boomlets_reminders/bin/boomlets_reminders.aar"
+	## Google Play's in-app review library, used by the plugin's
+	## requestReview (same version as in android/reminders_plugin/build.gradle).
+	const PLAY_REVIEW: String = "com.google.android.play:review:2.0.2"
 
 	func _get_name() -> String:
 		return "BoomletsReminders"
@@ -31,3 +34,6 @@ class AndroidExport extends EditorExportPlugin:
 			push_error("[Reminders] Missing res://addons/%s - run tools/build_reminders_plugin.ps1" % AAR)
 			return PackedStringArray()
 		return PackedStringArray([AAR])
+
+	func _get_android_dependencies(_platform: EditorExportPlatform, _debug: bool) -> PackedStringArray:
+		return PackedStringArray([PLAY_REVIEW])
