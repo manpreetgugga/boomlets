@@ -1,0 +1,12 @@
+Pip's got a pod and a plan. 💥
+
+Boomlets is a cozy 3D arena game: drop fizzy pods, blast crates and outsmart the critters across 25 floating worlds.
+
+🌍 25 worlds, each with its own twist
+👑 25 boss battles
+⭐ 150 levels and 450 stars to collect
+👆 Tap to walk, double-tap to drop a pod
+
+Free to play. Coming soon on Google Play.
+
+#Boomlets #IndieGame #IndieDev #MobileGame #AndroidGame #CozyGame #CozyGames #PuzzleGame #ArcadeGame #CasualGame #GameDev #MadeWithGodot #GodotEngine #ComingSoon #GooglePlay
