@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Boomlets: pop pods, outsmart the critters</title>
-<meta name="description" content="Boomlets is a cozy 3D arena game for Android. Help Pip clear 25 floating worlds: drop fizzy pods, break crates and outsmart 25 big, silly bosses.">
+<title>Boomlets: Pod Blast Puzzle game for Android</title>
+<meta name="description" content="Boomlets is a cozy 3D puzzle arcade game for Android, free on Google Play. Help Pip clear 25 floating worlds: drop fizzy pods, break crates and outsmart 25 big, silly bosses.">
 <meta name="theme-color" content="#FFF4E2">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Boomlets">
-<meta property="og:description" content="Pop pods. Blast crates. Outsmart the critters! A cozy 3D arena game for Android.">
+<meta property="og:title" content="Boomlets: Pod Blast Puzzle">
+<meta property="og:description" content="Pop pods. Blast crates. Outsmart the critters! A cozy 3D puzzle arcade game, out now on Google Play.">
 <meta property="og:image" content="https://manpreetgugga.github.io/boomlets/img/og.jpg">
 <meta property="og:url" content="https://manpreetgugga.github.io/boomlets/">
 <meta name="twitter:card" content="summary_large_image">
@@ -322,14 +322,14 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   <span class="pod p3" aria-hidden="true"></span>
   <div class="wrap">
     <div>
-      <span class="eyebrow"><span class="dot"></span>Now in closed testing on Android</span>
+      <span class="eyebrow"><span class="dot"></span>Out now on Google Play</span>
       <h1 class="title">BOOMLETS</h1>
       <p class="tagline">Pop pods. Blast crates. Outsmart the critters!</p>
       <p class="lede">Help Pip, a little sprout with a big fizz, clear 25 floating worlds. Drop fizzy pods, break crates, grab power-ups and pop every critter to open the exit.</p>
       <div class="cta">
-        <a class="play" href="#join" aria-label="Coming soon to Google Play">
+        <a class="play" data-app="com.manpreetgugga.boomlets" href="https://play.google.com/store/apps/details?id=com.manpreetgugga.boomlets&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dgame_page" aria-label="Get Boomlets on Google Play">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#34A853" d="M3.6 1.8 13.4 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#FBBC04" d="m16.7 8.7-3.3 3.3 3.3 3.3 3.8-2.1c.9-.5.9-1.8 0-2.3z"/><path fill="#4285F4" d="M3.6 22.2c.3.2.8.2 1.2 0l11.9-6.9-3.3-3.3z"/><path fill="#EA4335" d="M4.8 1.8c-.4-.2-.9-.2-1.2 0L13.4 12l3.3-3.3z"/></svg>
-          <span><small>Coming soon to</small><b>Google Play</b></span>
+          <span><small>Get it on</small><b>Google Play</b></span>
         </a>
         <a class="ghost" href="#screens">See it in action ↓</a>
       </div>
@@ -403,7 +403,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
           </div>
           <div>
             <h3>Clay-and-glass worlds to get lost in</h3>
-            <p>Soft, toy-like 3D worlds that look great on any phone, each with its own music. No account needed, free with optional ads.</p>
+            <p>Soft, toy-like 3D worlds that look great on any phone, each with its own music. No account needed. Free to play with ads: watch a short ad for an extra life or to open a new world early, and now and then an ad plays between levels.</p>
             <ul class="chips">
               <li>Original music per world</li><li>Coffee-break levels</li><li>No sign-up</li><li>Free to play</li>
             </ul>
@@ -472,14 +472,14 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
     </div>
   </section>
 
-  <div class="wrap" id="join">
+  <div class="wrap" id="get">
     <div class="final">
       <img class="pip" src="img/icon.webp" alt="Pip and a pod" width="256" height="256" loading="lazy">
-      <h2>Coming soon to Google Play</h2>
-      <p>Boomlets is in closed testing right now. Want to be one of the first to play and help shape the game? Drop us a line and we'll add you to the tester list.</p>
+      <h2>Out now on Google Play</h2>
+      <p>Boomlets is free on Google Play for Android. Found a bug or have an idea for a world? Send it our way.</p>
       <div class="cta">
-        <a class="play" href="mailto:manpreetsingh4501@gmail.com?subject=Boomlets%20tester">
-          <span><small>Join the test</small><b>Become a tester</b></span>
+        <a class="play" data-app="com.manpreetgugga.boomlets" href="https://play.google.com/store/apps/details?id=com.manpreetgugga.boomlets&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dgame_page" aria-label="Get Boomlets on Google Play">
+          <span><small>Get it on</small><b>Google Play</b></span>
         </a>
         <a class="ghost" href="https://github.com/manpreetgugga/boomlets/issues">Send feedback</a>
       </div>
@@ -498,5 +498,17 @@ footer a:hover { color: var(--ink); text-decoration: underline; }
   </div>
 </footer>
 
+<script>
+// On Android, open the Play Store app itself instead of the Play website.
+if (/Android/i.test(navigator.userAgent)) {
+  document.querySelectorAll('a[data-app]').forEach(function (a) {
+    var id = a.getAttribute('data-app');
+    var ref = encodeURIComponent('utm_source=website&utm_medium=game_page');
+    a.href = 'intent://details?id=' + id + '&referrer=' + ref +
+      '#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=' +
+      encodeURIComponent(a.href) + ';end';
+  });
+}
+</script>
 </body>
 </html>
