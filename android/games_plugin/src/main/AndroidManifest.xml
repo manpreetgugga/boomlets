@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Sends unlocks that failed offline once the phone is back online. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- The game's Play Games project id (com.google.android.gms.games.APP_ID)
+             is added by addons/boomlets_games/export_plugin.gd, only in builds
+             that have one: this .aar is left out of builds without it. -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.BoomletsGames"
+            android:value="com.manpreetgugga.boomlets.games.GamesPlugin" />
+    </application>
+</manifest>

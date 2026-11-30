@@ -23,3 +23,8 @@ android/.build_version
 android/reminders_plugin/build/
 android/reminders_plugin/.gradle/
 android/reminders_plugin/local.properties
+
+# Play Games plugin build output (tools/build_games_plugin.ps1)
+android/games_plugin/build/
+android/games_plugin/.gradle/
+android/games_plugin/local.properties

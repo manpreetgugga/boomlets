@@ -227,7 +227,7 @@ func level_break(next: Callable) -> void:
 	var due: bool = _ads != null and _ads.has_interstitial() \
 		and _levels_since_break >= LEVELS_PER_BREAK \
 		and Time.get_ticks_msec() - _last_full_ad_ms >= int(BREAK_GAP_SECONDS * 1000.0) \
-		and Save.stars.size() >= BREAK_AFTER_CLEARS
+		and Save.levels_cleared() >= BREAK_AFTER_CLEARS
 	if not due:
 		next.call()
 		return

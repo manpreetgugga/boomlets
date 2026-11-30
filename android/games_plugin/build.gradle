@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.library' version '8.6.1'
+}
+
+android {
+    namespace 'com.manpreetgugga.boomlets.games'
+    compileSdk 36
+    buildToolsVersion '36.1.0'
+
+    defaultConfig {
+        minSdk 24
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Provided by the game at run time; only needed to compile.
+    compileOnly 'org.godotengine:godot:4.7.1.stable'
+    // Google Play Games Services v2. The game's Android export adds it
+    // (addons/boomlets_games/export_plugin.gd, PLAY_GAMES), so keep the two
+    // versions the same.
+    compileOnly 'com.google.android.gms:play-services-games-v2:20.1.2'
+}

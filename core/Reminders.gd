@@ -178,7 +178,7 @@ func should_offer() -> bool:
 		return false
 	if int(_plugin.sdkVersion()) < 33 or bool(_plugin.hasPermission()):
 		return false
-	if Save.stars.is_empty() or Save.reminder_asks >= MAX_OFFERS:
+	if Save.levels_cleared() == 0 or Save.reminder_asks >= MAX_OFFERS:
 		return false
 	return Time.get_unix_time_from_system() - Save.reminder_asked_at >= OFFER_GAP_DAYS * 86400
 

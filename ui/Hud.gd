@@ -617,7 +617,7 @@ func _on_won(stars: int, seconds: float) -> void:
 	var first_clear: bool = Save.stars_for(w, arena.level_id) == 0
 	var better: bool = Save.record(w, arena.level_id, stars, seconds)
 	_pause_btn.visible = false
-	var best: float = float(Save.best_time.get(Save.key(w, arena.level_id), seconds))
+	var best: float = Save.best_time_for(w, arena.level_id, seconds)
 	var lines: Array = ["Time %s   Best %s" % [Ui.time_text(seconds), Ui.time_text(best)]]
 	if better:
 		lines.append("New best!")
