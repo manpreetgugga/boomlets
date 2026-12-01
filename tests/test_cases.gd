@@ -13,12 +13,26 @@ const TESTS: Array[String] = [
 	"test_merge_keeps_everything",
 	"test_plan",
 	"test_achievement_list",
+	"test_achievement_ids",
 	"test_achievements_earned",
 	"test_achievements_reveal_and_send",
 	"test_save_old_format",
 	"test_save_explore_kept_apart",
 	"test_save_backup",
 	"test_save_take_progress",
+	"test_games_off_without_plugin",
+	"test_games_sign_in",
+	"test_games_no_write_before_read",
+	"test_games_first_write_and_next",
+	"test_games_cloud_brings_progress",
+	"test_games_held_write_merges",
+	"test_games_held_write_bounded",
+	"test_games_one_call_at_a_time",
+	"test_games_newer_copy_left_alone",
+	"test_games_explore_never_sent",
+	"test_games_sign_out_and_back",
+	"test_games_resume",
+	"test_export_id_check",
 ]
 
 
@@ -174,6 +188,26 @@ func test_achievement_list() -> bool:
 	return true
 
 
+## The ids Play Console gave on import: one per achievement, all from the
+## Boomlets project, none twice, kept in Play Console's list order.
+func test_achievement_ids() -> bool:
+	var order: Array = []
+	for a: Dictionary in Achievements.list():
+		order.append(a.key)
+	eq(Achievements.IDS.keys(), order, "ids in Play Console's order")
+	var seen: Dictionary = {}
+	for k: String in Achievements.IDS:
+		var id: String = Achievements.IDS[k]
+		ok(id.begins_with("CgkIsvqU-MsREAIQ") and id.length() == 18, "Boomlets id: %s" % k)
+		ok(not seen.has(id), "id used once: %s" % k)
+		seen[id] = true
+	eq(seen.size(), 36, "36 ids")
+	eq(Achievements.IDS.first_pop, "CgkIsvqU-MsREAIQIA", "First Pop's id")
+	eq(Achievements.IDS.boss_25, "CgkIsvqU-MsREAIQIg", "Owl Outshone's id")
+	eq(Achievements.IDS.stars_450, "CgkIsvqU-MsREAIQJQ", "Star Hoard's id")
+	return true
+
+
 func test_achievements_earned() -> bool:
 	eq(Achievements.earned(CloudSave.empty()), PackedStringArray(), "nothing earned on an empty save")
 	eq(Achievements.earned(_p({"1-1": 1})), PackedStringArray(["first_pop"]), "first level")
@@ -219,7 +253,8 @@ func test_achievements_reveal_and_send() -> bool:
 	var all: Dictionary = Achievements.to_send(_p(_worlds(25, 3)), {}, ids)
 	eq(all.reveal, PackedStringArray(), "unlocked hidden ones need no reveal")
 	eq((all.unlock as PackedStringArray).size(), 36, "all 36 unlocks")
-	eq(Achievements.to_send(_p(_worlds(25, 3))).unlock, PackedStringArray(), "no ids yet: nothing sent")
+	eq((Achievements.to_send(_p(_worlds(25, 3))).unlock as PackedStringArray).size(), 36, "real ids: all 36 sent")
+	eq(Achievements.to_send(_p(_worlds(25, 3)), {}, {}).unlock, PackedStringArray(), "no ids: nothing sent")
 	return true
 
 
@@ -339,6 +374,319 @@ func test_save_take_progress() -> bool:
 	eq(s.ad_opened, {"2": true}, "taken: opened")
 	eq(fired[0], 1, "taken: signal")
 	s.free()
+	return true
+
+
+# --- Play Games (core/PlayGames.gd on tests/fake_games.gd) ---------------------
+
+const _IDS: Dictionary = {"first_pop": "A_FIRST", "triple_pop": "A_TRIPLE"}
+
+
+## A PlayGames on a fresh test save, attached to a fake plugin:
+## [play_games, fake, save].
+func _games(name: String) -> Array:
+	var s: Node = _save_in(name)
+	var pg: Node = (load("res://core/PlayGames.gd") as GDScript).new()
+	pg.save = s
+	pg.ids = _IDS
+	var fake: RefCounted = (load("res://tests/fake_games.gd") as GDScript).new()
+	pg.attach(fake)
+	return [pg, fake, s]
+
+
+func _games_done(g: Array) -> void:
+	(g[0] as Node).free()
+	(g[2] as Node).free()
+
+
+func test_games_off_without_plugin() -> bool:
+	var pg: Node = (load("res://core/PlayGames.gd") as GDScript).new()
+	ok(not pg.available(), "no plugin: not available")
+	ok(not pg.is_signed_in(), "no plugin: signed out")
+	var shown: Array = [0]
+	pg.achievements_failed.connect(func() -> void: shown[0] += 1)
+	pg.sign_in()
+	pg.show_achievements()
+	eq(shown[0], 1, "no plugin: an achievements tap says it failed")
+	ok(not PlayGames.available(), "desktop autoload: not available")
+	pg.free()
+	return true
+
+
+func test_games_sign_in() -> bool:
+	var g: Array = _games("g_sign")
+	var pg: Node = g[0]
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	eq(fake.calls, [["start"]], "attach starts the automatic sign-in")
+	ok(pg.available(), "available with the plugin")
+	s.record(1, 1, 3, 30.0)
+	eq(fake.of("unlock"), [], "signed out: no unlocks")
+	eq(fake.of("load"), [], "signed out: no cloud read")
+	var seen: Array = [0]
+	pg.changed.connect(func() -> void: seen[0] += 1)
+	fake.sign_in_as("Pip")
+	ok(pg.is_signed_in(), "signed in")
+	eq(pg.player_name(), "Pip", "player name")
+	eq(seen[0], 1, "changed on sign-in")
+	eq(fake.of("unlock"), [["unlock", "A_FIRST,A_TRIPLE"]], "sign-in sends what was earned before")
+	eq(fake.of("load"), [["load"]], "sign-in reads the cloud")
+	pg.show_achievements()
+	eq(fake.of("show"), [["show"]], "achievements button opens Play Games' screen")
+	_games_done(g)
+	return true
+
+
+func test_games_no_write_before_read() -> bool:
+	var g: Array = _games("g_read")
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	fake.sign_in_as("Pip")
+	fake.calls.clear()
+	fake.loaded.emit(false, "")
+	eq(fake.of("save"), [], "unread cloud: nothing written")
+	s.record(1, 2, 2, 40.0)
+	eq(fake.of("save"), [], "still unread: nothing written")
+	eq(fake.of("load"), [["load"]], "a change tries the read again")
+	fake.loaded.emit(true, "")
+	eq(fake.of("save").size(), 1, "read, none there: written")
+	_games_done(g)
+	return true
+
+
+func test_games_first_write_and_next() -> bool:
+	var g: Array = _games("g_write")
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "")
+	var saves: Array = fake.of("save")
+	eq(saves.size(), 1, "no cloud copy: this phone's progress goes up")
+	var first: String = saves[0][1]
+	eq(first, CloudSave.encode(s.progress()), "the code is this phone's progress")
+	eq(saves[0][2], "Stars: 2, levels: 1", "description")
+	eq(saves[0][3], "", "first write expects no copy")
+	fake.saved.emit(true, false, "")
+	fake.calls.clear()
+	s.record(1, 1, 1, 50.0)
+	eq(fake.of("save"), [], "nothing new: no write")
+	s.record(1, 2, 3, 20.0)
+	saves = fake.of("save")
+	eq(saves.size(), 1, "new best: written")
+	eq(saves[0][3], CloudSave.sum_of(first), "the next write expects the copy written before")
+	_games_done(g)
+	return true
+
+
+func test_games_cloud_brings_progress() -> bool:
+	var g: Array = _games("g_bring")
+	var pg: Node = g[0]
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 1, 60.0)
+	s.record(1, 3, 2, 50.0)
+	fake.sign_in_as("Pip")
+	var restored: Array = [0]
+	pg.restored.connect(func() -> void: restored[0] += 1)
+	fake.calls.clear()
+	var cloud: String = CloudSave.encode(_p({"1-1": 3, "1-2": 2}, {"1-1": 30.0, "1-2": 45.5}, {"2": true}))
+	fake.loaded.emit(true, cloud)
+	eq(s.stars, {"1-1": 3, "1-2": 2, "1-3": 2}, "cloud stars taken, phone's kept")
+	eq(s.best_time, {"1-1": 30.0, "1-2": 45.5, "1-3": 50.0}, "faster times taken")
+	eq(s.ad_opened, {"2": true}, "cloud's ad-opened world taken")
+	eq(restored[0], 1, "restored signal")
+	eq(fake.of("unlock"), [["unlock", "A_TRIPLE"]], "cloud progress unlocks too")
+	var saves: Array = fake.of("save")
+	eq(saves.size(), 1, "the phone's extra level goes up")
+	eq(saves[0][1], CloudSave.encode(s.progress()), "as the merged progress")
+	eq(saves[0][3], CloudSave.sum_of(cloud), "over the copy just read")
+	# A cloud copy that already holds everything: nothing to write.
+	var g2: Array = _games("g_bring2")
+	(g2[2] as Node).record(1, 1, 1, 60.0)
+	g2[1].sign_in_as("Pip")
+	g2[1].loaded.emit(true, cloud)
+	eq(g2[1].of("save"), [], "cloud holds it all: no write")
+	_games_done(g2)
+	_games_done(g)
+	return true
+
+
+func test_games_held_write_merges() -> bool:
+	var g: Array = _games("g_held")
+	var pg: Node = g[0]
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "")
+	fake.calls.clear()
+	var other: String = CloudSave.encode(_p({"2-1": 3}, {"2-1": 20.0}))
+	fake.saved.emit(false, true, other)
+	eq(s.stars, {"1-1": 2, "2-1": 3}, "the other phone's progress merged in")
+	var saves: Array = fake.of("save")
+	eq(saves.size(), 1, "written again")
+	eq(saves[0][1], CloudSave.encode(s.progress()), "with both phones' progress")
+	eq(saves[0][3], CloudSave.sum_of(other), "expecting the other phone's copy")
+	fake.saved.emit(true, false, "")
+	eq(pg._sum, CloudSave.sum_of(saves[0][1]), "remembers its own copy")
+	_games_done(g)
+	return true
+
+
+func test_games_held_write_bounded() -> bool:
+	var g: Array = _games("g_bound")
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	s.record(1, 2, 2, 40.0)
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "")
+	var older: String = CloudSave.encode(_p({"1-1": 1}))
+	for i in 6:
+		fake.saved.emit(false, true, older)
+	var tries: int = 1 + (load("res://core/PlayGames.gd") as GDScript).MAX_RETRIES
+	eq(fake.of("save").size(), tries, "held writes retried a few times, then left")
+	s.record(1, 3, 1, 50.0)
+	var saves: Array = fake.of("save")
+	eq(saves.size(), tries + 1, "the next change tries again")
+	eq(saves[-1][3], CloudSave.sum_of(older), "expecting the copy last seen")
+	_games_done(g)
+	return true
+
+
+func test_games_one_call_at_a_time() -> bool:
+	var g: Array = _games("g_busy")
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	fake.sign_in_as("Pip")
+	s.record(1, 2, 2, 40.0)
+	eq(fake.of("save"), [], "no write while the read is out")
+	eq(fake.of("load").size(), 1, "and no second read")
+	fake.loaded.emit(true, "")
+	eq(fake.of("save").size(), 1, "one write after the read")
+	ok(CloudSave.decode(fake.of("save")[0][1]).progress.stars.has("1-2"), "holding the change made during the read")
+	s.record(1, 3, 2, 40.0)
+	eq(fake.of("save").size(), 1, "no second write while one is out")
+	fake.saved.emit(true, false, "")
+	var saves: Array = fake.of("save")
+	eq(saves.size(), 2, "the waiting change goes next")
+	eq(saves[1][3], CloudSave.sum_of(saves[0][1]), "expecting the first write")
+	ok(CloudSave.decode(saves[1][1]).progress.stars.has("1-3"), "with the newest progress")
+	_games_done(g)
+	return true
+
+
+func test_games_newer_copy_left_alone() -> bool:
+	var g: Array = _games("g_newer")
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "BL2.abc.123")
+	eq(fake.of("save"), [], "a later version's copy is never written over")
+	s.record(1, 2, 3, 20.0)
+	eq(fake.of("save"), [], "not even after new progress")
+	eq(fake.of("unlock"), [["unlock", "A_FIRST"], ["unlock", "A_TRIPLE"]], "achievements still go")
+	eq(s.stars, {"1-1": 2, "1-2": 3}, "the phone's progress untouched")
+	_games_done(g)
+	return true
+
+
+func test_games_explore_never_sent() -> bool:
+	var g: Array = _games("g_explore")
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "")
+	eq(fake.of("save"), [], "no progress: nothing written")
+	s.explore_all = true
+	s.record(1, 1, 3, 20.0)
+	s.record(2, 1, 3, 20.0)
+	eq(fake.of("unlock"), [], "explore wins unlock nothing")
+	eq(fake.of("save"), [], "explore wins never reach the cloud")
+	s.explore_all = false
+	s.record(1, 1, 1, 70.0)
+	eq(fake.of("unlock"), [["unlock", "A_FIRST"]], "a real win does")
+	eq(CloudSave.decode(fake.of("save")[0][1]).progress.stars, {"1-1": 1}, "and only the real win goes up")
+	_games_done(g)
+	return true
+
+
+func test_games_sign_out_and_back() -> bool:
+	var g: Array = _games("g_out")
+	var pg: Node = g[0]
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 3, 40.0)
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "")
+	fake.saved.emit(true, false, "")
+	fake.calls.clear()
+	fake.signed_in.emit(false, "")
+	ok(not pg.is_signed_in(), "signed out")
+	eq(pg.player_name(), "", "no name when signed out")
+	s.record(1, 2, 3, 20.0)
+	eq(fake.calls, [], "signed out: nothing sent")
+	fake.sign_in_as("Kit")
+	eq(fake.of("load").size(), 1, "back in: reads the cloud first")
+	eq(fake.of("save"), [], "and writes nothing before")
+	eq(fake.of("unlock"), [["unlock", "A_FIRST,A_TRIPLE"]], "and sends every achievement again")
+	_games_done(g)
+	return true
+
+
+func test_games_resume() -> bool:
+	var g: Array = _games("g_resume")
+	var pg: Node = g[0]
+	var fake: RefCounted = g[1]
+	var s: Node = g[2]
+	s.record(1, 1, 2, 40.0)
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, "")
+	fake.saved.emit(true, false, "")
+	fake.calls.clear()
+	pg._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	eq(fake.calls, [], "back soon after a read: nothing to do")
+	pg._loaded_at_ms -= pg.RELOAD_GAP_MS
+	pg._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	eq(fake.of("load").size(), 1, "back after a while: reads the cloud again")
+	var other: String = CloudSave.encode(_p({"1-1": 2, "3-1": 1}, {"1-1": 40.0, "3-1": 70.0}))
+	fake.loaded.emit(true, other)
+	eq(s.stars, {"1-1": 2, "3-1": 1}, "another phone's progress arrives on resume")
+	eq(fake.of("save"), [], "the cloud has it all: no write")
+	# A later version's copy holds writes only for that sign-in.
+	fake.signed_in.emit(false, "")
+	fake.sign_in_as("Kit")
+	fake.loaded.emit(true, "BL2.abc.123")
+	fake.calls.clear()
+	s.record(1, 2, 1, 60.0)
+	eq(fake.of("save"), [], "newer copy: held")
+	fake.signed_in.emit(false, "")
+	fake.sign_in_as("Pip")
+	fake.loaded.emit(true, other)
+	eq(fake.of("save").size(), 1, "another sign-in writes again")
+	_games_done(g)
+	return true
+
+
+func test_export_id_check() -> bool:
+	var export_plugin: GDScript = load("res://addons/boomlets_games/export_plugin.gd")
+	var check: Variant = export_plugin.AndroidExport
+	eq(check.problem(""), "", "no id: left out, no error")
+	eq(check.problem("604500213042"), "", "the project number passes")
+	ok(check.problem("60450021304x") != "", "letters stop the build")
+	ok(check.problem(" 604500213042") != "", "spaces stop the build")
+	ok(check.problem("-604500213042") != "", "a sign stops the build")
+	ok(check.problem("1234") != "", "too short stops the build")
+	ok(check.problem("CgkIxxxxxxxxxxEAIQAQ") != "", "an achievement id stops the build")
+	var presets := ConfigFile.new()
+	eq(presets.load("res://export_presets.cfg"), OK, "presets readable")
+	for i in 3:
+		eq(str(presets.get_value("preset.%d.options" % i, "play_games/app_id", "")), "604500213042",
+			"preset %d (%s) has the Play Games id" % [i, presets.get_value("preset.%d" % i, "name", "?")])
 	return true
 
 

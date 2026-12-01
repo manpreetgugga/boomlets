@@ -11,21 +11,45 @@ extends RefCounted
 ## worlds" or "every star": the game keeps adding worlds, and a published
 ## achievement can never be changed or deleted.
 
-## Play Games' id for each achievement, from Play Console after the import.
-## An empty id is skipped.
+## Play Games' id for each achievement, from Play Console after the import
+## (project 604500213042, 2026-12-01). An empty id is skipped.
 const IDS: Dictionary = {
-	"first_pop": "",
-	"triple_pop": "",
-	"boss_1": "", "boss_2": "", "boss_3": "", "boss_4": "", "boss_5": "",
-	"boss_6": "", "boss_7": "", "boss_8": "", "boss_9": "", "boss_10": "",
-	"boss_11": "", "boss_12": "", "boss_13": "", "boss_14": "", "boss_15": "",
-	"boss_16": "", "boss_17": "", "boss_18": "", "boss_19": "", "boss_20": "",
-	"boss_21": "", "boss_22": "", "boss_23": "", "boss_24": "", "boss_25": "",
-	"stars_25": "", "stars_75": "", "stars_150": "", "stars_250": "", "stars_350": "",
-	"stars_450": "",
-	"boss_blitz": "",
-	"perfect_world": "",
-	"five_perfect_worlds": "",
+	"first_pop": "CgkIsvqU-MsREAIQIA",
+	"triple_pop": "CgkIsvqU-MsREAIQHA",
+	"boss_1": "CgkIsvqU-MsREAIQJw",
+	"boss_2": "CgkIsvqU-MsREAIQIQ",
+	"boss_3": "CgkIsvqU-MsREAIQFQ",
+	"boss_4": "CgkIsvqU-MsREAIQCA",
+	"boss_5": "CgkIsvqU-MsREAIQGg",
+	"boss_6": "CgkIsvqU-MsREAIQCg",
+	"boss_7": "CgkIsvqU-MsREAIQDA",
+	"boss_8": "CgkIsvqU-MsREAIQBw",
+	"boss_9": "CgkIsvqU-MsREAIQFg",
+	"boss_10": "CgkIsvqU-MsREAIQEw",
+	"boss_11": "CgkIsvqU-MsREAIQCw",
+	"boss_12": "CgkIsvqU-MsREAIQFw",
+	"boss_13": "CgkIsvqU-MsREAIQJA",
+	"boss_14": "CgkIsvqU-MsREAIQDg",
+	"boss_15": "CgkIsvqU-MsREAIQGQ",
+	"boss_16": "CgkIsvqU-MsREAIQHQ",
+	"boss_17": "CgkIsvqU-MsREAIQBQ",
+	"boss_18": "CgkIsvqU-MsREAIQEA",
+	"boss_19": "CgkIsvqU-MsREAIQDw",
+	"boss_20": "CgkIsvqU-MsREAIQJg",
+	"boss_21": "CgkIsvqU-MsREAIQDQ",
+	"boss_22": "CgkIsvqU-MsREAIQEg",
+	"boss_23": "CgkIsvqU-MsREAIQBg",
+	"boss_24": "CgkIsvqU-MsREAIQHg",
+	"boss_25": "CgkIsvqU-MsREAIQIg",
+	"stars_25": "CgkIsvqU-MsREAIQEQ",
+	"stars_75": "CgkIsvqU-MsREAIQKA",
+	"stars_150": "CgkIsvqU-MsREAIQHw",
+	"stars_250": "CgkIsvqU-MsREAIQFA",
+	"stars_350": "CgkIsvqU-MsREAIQCQ",
+	"stars_450": "CgkIsvqU-MsREAIQJQ",
+	"boss_blitz": "CgkIsvqU-MsREAIQIw",
+	"perfect_world": "CgkIsvqU-MsREAIQGw",
+	"five_perfect_worlds": "CgkIsvqU-MsREAIQGA",
 }
 
 ## Worlds with a boss achievement. Fixed: later worlds get new ones.

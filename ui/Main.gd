@@ -37,6 +37,13 @@ var _slow_for: float = 0.0
 ## Losses in a row on each level ("world-level"); from the second, the next
 ## try quietly gives Pip a helping hand (see Arena.assist).
 var _losses: Dictionary = {}
+## The menu's star counter, while the menu is up.
+var _menu_stars: Label = null
+## The Play Games card's content, while the card is open.
+var _games_body: VBoxContainer = null
+## Progress came from Play Games during a level or a screen change: the next
+## menu or map says so.
+var _restored_note: bool = false
 
 ## Phones draw the 3D scene at this share of the screen's resolution (the
 ## interface stays sharp) and step down to MIN_SCALE_3D if they still cannot
@@ -65,6 +72,9 @@ func _ready() -> void:
 	top.add_child(_fade)
 	Sfx.music(true)
 	Reminders.changed.connect(_update_bell)
+	PlayGames.changed.connect(_fill_play_games)
+	PlayGames.restored.connect(_on_progress_restored)
+	PlayGames.achievements_failed.connect(_toast.bind("Achievements couldn't open. Try again when you're online.", Ui.CREAM, true))
 	_tune_for_phone()
 	world = Save.last_world
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -223,9 +233,18 @@ func _show_menu() -> void:
 	var stars := Ui.card(Color(Ui.CREAM, 0.94), 30)
 	stars.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	stars.position = Vector2(-230, 40)
-	stars.add_child(Ui.label("★ %d / %d" % [Save.total_stars(), Levels.WORLD_COUNT * 6 * 3], 32, Ui.INK, 900))
+	_menu_stars = Ui.label(_stars_text(), 32, Ui.INK, 900)
+	stars.add_child(_menu_stars)
 	root.add_child(stars)
 	_hold_to_explore(stars)
+	# Play Games (only in builds and on phones that have it): mirrors the
+	# star counter in the other corner.
+	if PlayGames.available():
+		var games := Btn.make("", &"trophy", Vector2(104, 104))
+		games.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		games.position = Vector2(40, 33)
+		games.pressed.connect(_show_play_games.bind(root))
+		root.add_child(games)
 	if Save.explore_all:
 		var badge := Ui.card(Color(Ui.MINT, 0.94), 24)
 		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -289,6 +308,11 @@ func _show_menu() -> void:
 	settings.position = Vector2(208, -200)
 	settings.pressed.connect(_show_settings.bind(root))
 	root.add_child(settings)
+	_show_restored_note()
+
+
+func _stars_text() -> String:
+	return "★ %d / %d" % [Save.total_stars(), Levels.WORLD_COUNT * 6 * 3]
 
 
 func _update_bell() -> void:
@@ -300,10 +324,17 @@ func _update_bell() -> void:
 ## play stats and crash reports, Google's ad-consent choices (where they apply) and the policy.
 func _show_privacy(root: Control) -> void:
 	var box := _overlay(root, "Privacy")
-	var about := Ui.label("Boomlets has no accounts and never asks for your name. "
+	var text: String = ("Boomlets has no accounts and never asks for your name. "
 		+ "It shows ads from Google AdMob, and sends anonymous play stats "
 		+ "(like which levels are tricky) and crash reports to Google Firebase. "
-		+ "Your progress stays on this phone.", 26, Ui.INK_SOFT, 800)
+		+ "Your progress stays on this phone.")
+	if PlayGames.available():
+		text = ("Boomlets has no accounts of its own and never asks for your name. "
+			+ "It shows ads from Google AdMob, and sends anonymous play stats "
+			+ "(like which levels are tricky) and crash reports to Google Firebase. "
+			+ "Your progress is saved on this phone and, if you sign in to "
+			+ "Google Play Games, also in your Google account.")
+	var about := Ui.label(text, 26, Ui.INK_SOFT, 800)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size = Vector2(480, 0)
 	box.add_child(about)
@@ -336,6 +367,95 @@ func _show_privacy(root: Control) -> void:
 	buttons.append(close)
 	_add_buttons(box, buttons)
 	box.add_child(_studio_credit())
+
+
+## The Play Games card (trophy on the menu): a Sign in button, or who is
+## signed in, and Play Games' achievements screen. It refreshes itself when
+## the player signs in or out.
+func _show_play_games(root: Control) -> void:
+	var box := _overlay(root, "Play Games")
+	_games_body = VBoxContainer.new()
+	_games_body.add_theme_constant_override(&"separation", 14)
+	box.add_child(_games_body)
+	_fill_play_games()
+
+
+func _fill_play_games() -> void:
+	if not is_instance_valid(_games_body) or _games_body.is_queued_for_deletion():
+		return
+	for c: Node in _games_body.get_children():
+		_games_body.remove_child(c)
+		c.queue_free()
+	var signed_in: bool = PlayGames.is_signed_in()
+	var text: String = "Sign in to keep your progress in your Google account and earn achievements."
+	if signed_in:
+		var who: String = PlayGames.player_name()
+		text = ("Signed in as %s. " % who if who != "" else "Signed in to Google Play Games. ") \
+			+ "Your progress is saved to your Google account, so it comes back on a new phone."
+	var about := Ui.label(text, 26, Ui.INK_SOFT, 800)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(460, 0)
+	_games_body.add_child(about)
+	var buttons: Array[Btn] = []
+	if not signed_in:
+		var sign_in := Btn.make("Sign in", &"", Vector2(440, 88), Ui.MINT)
+		sign_in.pressed.connect(PlayGames.sign_in)
+		buttons.append(sign_in)
+	var achievements := Btn.make("Achievements", &"trophy", Vector2(440, 88))
+	achievements.pressed.connect(PlayGames.show_achievements)
+	buttons.append(achievements)
+	var close := Btn.make("Close", &"", Vector2(440, 88), Ui.YELLOW)
+	close.pressed.connect(_close_top)
+	buttons.append(close)
+	_add_buttons(_games_body, buttons)
+
+
+## Play Games brought progress this phone didn't have: the menu's star
+## counter or the whole map is refreshed and a note says so. During a level
+## (or a screen change) the note waits for the next menu or map.
+func _on_progress_restored() -> void:
+	_restored_note = true
+	while _busy:
+		await get_tree().create_timer(0.1).timeout
+	if not _restored_note:
+		return
+	match screen:
+		&"menu":
+			if is_instance_valid(_menu_stars):
+				_menu_stars.text = _stars_text()
+			_show_restored_note()
+		&"map":
+			_show_map()
+
+
+func _show_restored_note() -> void:
+	if not _restored_note:
+		return
+	_restored_note = false
+	# Below an open card (say, right after Sign in), not over its text.
+	_toast("Progress restored from Play Games", Ui.MINT, not _overlays.is_empty())
+
+
+## A short note that fades in, stays a moment and fades out; it never takes
+## a tap. Near the top of the screen, or [param low] near the bottom (below
+## an open card).
+func _toast(text: String, color: Color, low: bool = false) -> void:
+	var note := Ui.card(Color(color, 0.96), 26)
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if low else Control.PRESET_CENTER_TOP)
+	note.position = Vector2(-260, -190 if low else 470)
+	note.size = Vector2(520, 0)
+	var l := Ui.label(text, 28, Ui.INK, 900)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(464, 0)
+	note.add_child(l)
+	note.modulate.a = 0.0
+	_ui.add_child(note)
+	var tw := note.create_tween()
+	tw.tween_property(note, "modulate:a", 1.0, 0.2)
+	tw.tween_interval(2.6)
+	tw.tween_property(note, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(note.queue_free)
 
 
 ## A dimmed card over [param root] with [param title]; returns its column for
@@ -639,6 +759,7 @@ func _show_map(from_dir: int = 0, quick: bool = false) -> void:
 		tw.tween_property(root, "position:x", 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if dim != null:
 		_catch_up_backdrop(dim)
+	_show_restored_note()
 
 
 ## Offers play reminders over the map, once the map has settled. Android 13+

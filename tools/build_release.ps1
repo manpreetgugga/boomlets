@@ -16,6 +16,34 @@ if ($args -contains '-AabOnly') { $builds = @($builds[1]) }
 & (Join-Path $PSScriptRoot 'prepare_android_build.ps1')
 if ($LASTEXITCODE) { exit 1 }
 
+# Google Play Games: each preset's Play Games project id (export_presets.cfg,
+# play_games/app_id; Play Console > Play Games Services > Configuration) goes
+# into the build. A malformed id would fail deep inside Gradle, so it stops
+# here with the reason; an empty one builds without Play Games.
+$section = ''
+$names = @{}
+$gamesIds = @{}
+foreach ($line in Get-Content (Join-Path $project 'export_presets.cfg')) {
+    if ($line -match '^\[(preset\.\d+)(\.options)?\]$') { $section = $Matches[1]; continue }
+    if ($section -and $line -match '^name="(.*)"$') { $names[$section] = $Matches[1] }
+    if ($section -and $line -match '^play_games/app_id="(.*)"$') { $gamesIds[$section] = $Matches[1] }
+}
+foreach ($b in $builds) {
+    $sec = $names.Keys | Where-Object { $names[$_] -eq $b.Preset } | Select-Object -First 1
+    $id = if ($sec) { $gamesIds[$sec] } else { '' }
+    if (-not $id) {
+        Write-Host "Note: '$($b.Preset)' has no Play Games id - it builds without Play Games." -ForegroundColor Yellow
+    } elseif ($id -notmatch '^\d{6,20}$') {
+        Write-Host "Stopped: '$($b.Preset)' has Play Games id '$id'. It must be the project's number, digits only." -ForegroundColor Red
+        exit 1
+    } elseif (-not (Test-Path (Join-Path $project 'addons/boomlets_games/bin/boomlets_games.aar'))) {
+        Write-Host 'Stopped: the Play Games plugin is missing - run tools/build_games_plugin.ps1 first.' -ForegroundColor Red
+        exit 1
+    } else {
+        Write-Host "'$($b.Preset)': Play Games id $id"
+    }
+}
+
 # A Windows pop-up asks for the password (typing and pasting both work there,
 # unlike some embedded terminals). Pass -Console to be asked in the terminal.
 if ($args -contains '-Console') {

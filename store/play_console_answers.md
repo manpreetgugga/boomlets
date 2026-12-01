@@ -36,10 +36,14 @@ Prepared from what the app actually does (v0.5.1). Package: `com.manpreetgugga.b
 | App info and performance > Crash logs | Yes | No | No | Optional (Crash reports switch) | App functionality, Analytics |
 | App info and performance > Diagnostics | Yes | No | No | Optional | App functionality, Analytics |
 | Device or other IDs (advertising ID, app instance ID) | Yes | Yes (Google AdMob) | No | Required | Advertising or marketing, Analytics, Fraud prevention |
+| Personal info > Name (Play Games gamertag, since v0.6.0) | Yes | No | No | Optional | App functionality |
+| Personal info > User IDs (Play Games player ID, since v0.6.0) | Yes | No | No | Optional | App functionality |
+| App activity > Other actions (achievements, saved game progress, since v0.6.0) | Yes | No | No | Optional | App functionality |
 
 Notes:
 - "Shared" means sent to a third party for its own purposes. Google AdMob counts as sharing; Firebase Analytics acts as a service provider for us, so its data is "collected", not "shared". The same goes for Firebase Crashlytics (crash logs, since v0.5.1).
-- No personal info (name, email, phone), no financial info, no messages, photos, files, contacts, calendar or precise location.
+- No email, phone, financial info, messages, photos, files, contacts, calendar or precise location. The only personal info is the Play Games name and player ID, and only for players who use Play Games (v0.6.0).
+- Google Play Games (v0.6.0): per developer.android.com/games/pgs/data-collection it collects the gamer identity (gamertag, avatar), analytics and diagnostics automatically, plus achievements and saved games when used, over HTTPS. Optional, because the game plays the same without it. Still the user's call: whether the avatar counts as Photos, and the "outside accounts" question in step 2.
 
 ## Monetisation setup
 

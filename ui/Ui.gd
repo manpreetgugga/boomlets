@@ -264,6 +264,18 @@ static func draw_icon(ci: CanvasItem, icon: StringName, c: Vector2, s: float, co
 			ci.draw_colored_polygon(lid, color)
 			ci.draw_circle(c, h * 0.3, Color.WHITE)
 			ci.draw_circle(c, h * 0.16, color)
+		&"trophy":
+			# A cup with two handles on a stem and base (Play Games card).
+			var k: float = h * 0.85
+			var cup := PackedVector2Array()
+			for j in 13:
+				var a: float = PI * j / 12.0
+				cup.append(c + Vector2(cos(a) * k * 0.62, -k * 0.72 + sin(a) * k * 0.95))
+			ci.draw_colored_polygon(cup, color)
+			ci.draw_arc(c + Vector2(-k * 0.62, -k * 0.38), k * 0.3, PI * 0.5, PI * 1.5, 12, color, k * 0.14, true)
+			ci.draw_arc(c + Vector2(k * 0.62, -k * 0.38), k * 0.3, -PI * 0.5, PI * 0.5, 12, color, k * 0.14, true)
+			ci.draw_rect(Rect2(c + Vector2(-k * 0.1, k * 0.2), Vector2(k * 0.2, k * 0.36)), color)
+			ci.draw_rect(Rect2(c + Vector2(-k * 0.46, k * 0.54), Vector2(k * 0.92, k * 0.22)), color)
 		&"sound", &"music":
 			if icon == &"sound":
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.7, -h * 0.25), c + Vector2(-h * 0.35, -h * 0.25), c + Vector2(h * 0.05, -h * 0.65), c + Vector2(h * 0.05, h * 0.65), c + Vector2(-h * 0.35, h * 0.25), c + Vector2(-h * 0.7, h * 0.25)]), color)
