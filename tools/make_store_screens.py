@@ -58,19 +58,45 @@ def collage():
     return img
 
 
+def badges():
+    """Six Play Games achievement icons with name tags, 1080x1500, laid out
+    like the boss collage. The icons come from tools/make_achievements.gd."""
+    items = [('first_pop', 'FIRST POP'), ('boss_25', 'OWL OUTSHONE'),
+             ('boss_blitz', 'BOSS BLITZ'), ('stars_450', 'STAR HOARD'),
+             ('triple_pop', 'TRIPLE POP'), ('five_perfect_worlds', 'FIVE PERFECT WORLDS')]
+    img = Image.new('RGB', (1080, 1500), CREAM)
+    d = ImageDraw.Draw(img)
+    tw, th, gap = 510, 466, 20
+    tag = font(34, 900)
+    for i, (icon, name) in enumerate(items):
+        p = Image.open(f'{root}/store/play_games/achievements/{icon}.png').convert('RGB')
+        s = p.resize((tw, tw), Image.LANCZOS).crop((0, 8, tw, 8 + th))
+        x = gap + (i % 2) * (tw + gap)
+        y = gap + (i // 2) * (th + gap) + 12
+        img.paste(s, (x, y), rounded(s, 36))
+        l, t, r, b = d.textbbox((0, 0), name, font=tag)
+        pw = r - l + 48
+        cx = x + tw // 2
+        d.rounded_rectangle((cx - pw // 2, y + th - 74, cx + pw // 2, y + th - 20), radius=27, fill=INK)
+        d.text((cx, y + th - 47), name, font=tag, fill=YELLOW, anchor='mm')
+    return img
+
+
+# Play takes at most 8 phone screenshots. 0.6.0 swapped 'Cozy 3D worlds for a
+# quick coffee break' (shots/f_17.png) for the Play Games one.
 SCREENS = [
     ('f_1', 'Pop pods.', 'Outsmart the critters!'),
     ('f_9', 'Blast your way', 'through boss battles'),
-    (None, 'Meet 25 big,', 'silly bosses'),
+    (collage, 'Meet 25 big,', 'silly bosses'),
     ('f_11', '25 worlds, each', 'with its own twist'),
     ('f_5', 'Tap to walk.', 'Double-tap to drop a pod.'),
     ('f_22', '150 levels and', '450 stars to collect'),
-    ('f_17', 'Cozy 3D worlds for', 'a quick coffee break'),
     ('f_25', 'Free to play.', 'No account needed.'),
+    (badges, '36 achievements', 'Stars saved with Play Games'),
 ]
 
 for n, (shot, line1, line2) in enumerate(SCREENS, 1):
-    game = collage() if shot is None else Image.open(f'{root}/shots/{shot}.png').convert('RGB')
+    game = shot() if callable(shot) else Image.open(f'{root}/shots/{shot}.png').convert('RGB')
     game = game.resize((W, H - TOP), Image.LANCZOS)
     img = Image.new('RGB', (W, H), CREAM)
     img.paste(game, (0, TOP))

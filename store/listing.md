@@ -6,7 +6,7 @@
 
 Drop pods, blast crates and outsmart critters in a cozy 3D puzzle arcade game.
 
-**Full description** (4000 max, 1737 used):
+**Full description** (4000 max, 1813 used):
 
 Pop pods. Blast crates. Outsmart the critters!
 
@@ -18,7 +18,7 @@ WHY YOU'LL LIKE IT
 • 25 boss battles, from Captain Clawdia to the Star Owl
 • 450 stars to collect: finish fast for three stars
 • Short levels that fit a coffee break
-• Plays offline with no account: your progress stays on your phone
+• Plays offline with no account. Sign in to Google Play Games, if you like, to keep your stars in your Google account and earn 36 achievements
 
 A NEW TWIST IN EVERY WORLD
 • Conveyor belts, warp pads and springboards
@@ -57,6 +57,9 @@ Boomlets is free to play with optional ads: watch a short ad for an extra life w
 - Phone screenshots, in order: `screen_1.png` … `screen_8.png` (1080×1920), made by
   `tools/make_store_screens.py` from character close-ups rendered into `shots/`:
   - `f_<world>.png` (1080×1500): `--world=W --level=6 --size=1080x1500 "--do=0.1:nohud;5:stage:3,9,7[,pod|,blast];5.3:shot:f_W"`
-    for worlds 1 (pod), 9 (blast), 5, 11 (pod), 22 (stage at 4, shot at 4.2), 17, 25 (pod).
+    for worlds 1 (pod), 9 (blast), 5, 11 (pod), 22 (stage at 4, shot at 4.2), 25 (pod). (`f_17`, "Cozy 3D
+    worlds", left the set in 0.6.0 to make room for the Play Games shot.)
+  - `screen_8.png` (0.6.0, Play Games) is six achievement icons from `store/play_games/achievements`
+    (made by `tools/make_achievements.gd`); no render needed.
   - `p_<world>.png` (540×540) boss portraits for the collage: `--size=540x540 "--do=0.1:nohud;5:stage:3,6,8,solo;5.08:shot:p_W"`
     for worlds 2, 3, 4, 7, 15, 23.
