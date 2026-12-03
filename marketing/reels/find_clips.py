@@ -26,13 +26,16 @@ def plan(dist=7.5, height=8.0, hud=False):
     return s if not hud else s.replace("0.5:nohud;", "")
 
 
-def run(world, level, seed, dur, size="108x192", out=None, save=False, skip=SKIP, extra="", hud=False):
+def run(world, level, seed, dur, size="108x192", out=None, save=False, skip=SKIP, extra="", hud=False,
+        dist=7.5, height=8.0):
+    """dist/height: the follow camera. The game camera keeps its width, so a
+    landscape size needs a larger dist to show the same play area."""
     out = out or HERE / "out" / "_clips" / f"_try_{world}_{level}_{seed}"
     cmd = [GODOT, "--path", str(ROOT), "--fixed-fps", "30", "--audio-driver", "Dummy",
            "--position", "-20000,-20000", "--resolution", "64x64",
            "-s", "res://tools/record_clip.gd", "--", f"--world={world}", f"--level={level}",
            f"--size={size}", f"--dur={dur}", f"--skip={skip}", f"--seed={seed}",
-           f"--out={out}", f"--do={plan(hud=hud)}{extra}"]
+           f"--out={out}", f"--do={plan(dist, height, hud)}{extra}"]
     if not save:
         cmd.append("--nosave")
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
