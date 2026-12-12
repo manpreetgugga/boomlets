@@ -20,7 +20,7 @@ android {
 
 dependencies {
     // Provided by the game at run time; only needed to compile.
-    compileOnly 'org.godotengine:godot:4.7.1.stable'
+    compileOnly 'org.godotengine:godot:4.7.2.stable'
     // Google Play Games Services v2. The game's Android export adds it
     // (addons/boomlets_games/export_plugin.gd, PLAY_GAMES), so keep the two
     // versions the same.

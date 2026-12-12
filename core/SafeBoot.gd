@@ -27,6 +27,10 @@ var _watching: bool = false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	safe_mode = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if safe_mode:
+		# OpenGL with 3D multisampling took all free memory within seconds
+		# on a Pixel 10 (PowerVR), and Android then killed the game.
+		get_tree().root.msaa_3d = Viewport.MSAA_DISABLED
 	if OS.get_name() != "Android":
 		return
 	if safe_mode:

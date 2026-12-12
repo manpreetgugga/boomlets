@@ -8,8 +8,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tools\upload_crash_symbols.ps1
 
-$godotVersion = '4.7.1.stable'
-$tag = '4.7.1-stable'
+$godotVersion = '4.7.2.stable'
+$tag = '4.7.2-stable'
 $project = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path $env:APPDATA "Godot/export_templates/$godotVersion/native_debug_symbols"
 $name = "Godot_native_debug_symbols.$godotVersion.template_release.android.zip"

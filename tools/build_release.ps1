@@ -3,7 +3,7 @@
 # Asks for the keystore password once and passes it to Godot only for this run.
 # Pass -ApkOnly or -AabOnly to build just one of them.
 
-$godot = 'C:\Users\Manpreet\Downloads\Godot_v4.7.1-stable_win64.exe\Godot_v4.7.1-stable_win64_console.exe'
+$godot = 'C:\Users\Manpreet\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
 $project = Split-Path -Parent $PSScriptRoot
 $builds = @(
     @{ Preset = 'Android Release'; File = 'export/Boomlets.apk' },

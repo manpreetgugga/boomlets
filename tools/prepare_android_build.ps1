@@ -4,10 +4,27 @@
 # build.gradle for the google-services and Crashlytics plugins. Safe to run again.
 
 $project = Split-Path -Parent $PSScriptRoot
-$godotVersion = '4.7.1.stable'
+$godotVersion = '4.7.2.stable'
 $zip = Join-Path $env:APPDATA "Godot/export_templates/$godotVersion/android_source.zip"
 $buildDir = Join-Path $project 'android/build'
 $gradle = Join-Path $buildDir 'build.gradle'
+$versionFile = Join-Path $project 'android/.build_version'
+
+# A template from another Godot version: Godot refuses to export with it, so
+# it is set aside (android/build.<old version>, not in git) and unpacked anew.
+# Everything else in it (icons, manifests, google-services.json, the Play
+# Games ids) is written again by each export.
+$installed = if (Test-Path $versionFile) { (Get-Content $versionFile -Raw).Trim() } else { '' }
+if ((Test-Path $gradle) -and $installed -ne $godotVersion) {
+    if (-not (Test-Path $zip)) {
+        Write-Host "Android build template not found at $zip. Install the Godot $godotVersion export templates first." -ForegroundColor Red
+        exit 1
+    }
+    $old = "$buildDir.$(if ($installed) { $installed } else { 'old' })"
+    Write-Host "android/build is for Godot '$installed'; moving it to $old and unpacking the $godotVersion template."
+    Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue
+    Move-Item $buildDir $old
+}
 
 if (-not (Test-Path $gradle)) {
     if (-not (Test-Path $zip)) {
@@ -80,11 +97,71 @@ if ($changed) {
 #    the engine's own shutdown (Crashlytics: "pthread_mutex_lock called on a
 #    destroyed mutex" in that shutdown). Nothing is lost: the game saves as it
 #    goes and Godot on Android cannot reuse the process anyway.
+#  - Missing engine: a copy installed without the part that holds the engine
+#    library (a base APK copied or restored on its own, mostly on rooted
+#    phones) shows "Please reinstall from Google Play" instead of crashing
+#    (Crashlytics: UnsatisfiedLinkError, libgodot_android.so not found).
 $app = Join-Path $buildDir 'src/main/java/com/godot/game/GodotApp.java'
 $java = [IO.File]::ReadAllText($app) -replace "`r`n", "`n"
 $block = @'
-	// BOOMLETS-BEGIN 2 (tools/prepare_android_build.ps1)
+	// BOOMLETS-BEGIN 3 (tools/prepare_android_build.ps1)
 	private static Boolean useOpenGl = null;
+	private boolean boomletsNoEngine = false;
+
+	// Loads the engine library the way GodotLib does, but catches the failure.
+	// Loading it here first is harmless: the second load is a no-op.
+	private static boolean boomletsEngineLoads() {
+		try {
+			System.loadLibrary("godot_android");
+			return true;
+		} catch (LinkageError e) {
+			Log.e("GODOT", "Boomlets: the engine library is missing from this install", e);
+			return false;
+		}
+	}
+
+	// Shown instead of the game when the engine library is missing.
+	private void boomletsShowReinstall() {
+		// The engine fragment did not start (getCommandLine stopped it). Take
+		// it away so no later lifecycle or configuration call reaches it.
+		try {
+			androidx.fragment.app.FragmentTransaction t = getSupportFragmentManager().beginTransaction();
+			for (androidx.fragment.app.Fragment f : getSupportFragmentManager().getFragments()) {
+				t.remove(f);
+			}
+			t.commitNowAllowingStateLoss();
+		} catch (RuntimeException e) {
+			Log.e("GODOT", "Boomlets: could not remove the engine fragment", e);
+		}
+		getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+			@Override
+			public void handleOnBackPressed() {
+				finish();
+			}
+		});
+		new android.app.AlertDialog.Builder(this)
+				.setTitle("Please reinstall Boomlets")
+				.setMessage("Part of the game is missing from this copy, so it can't start. Install Boomlets again from Google Play to play.")
+				.setCancelable(false)
+				.setPositiveButton("Open Google Play", (dialog, which) -> {
+					boomletsOpenStore();
+					finish();
+				})
+				.setNegativeButton("Close", (dialog, which) -> finish())
+				.show();
+	}
+
+	private void boomletsOpenStore() {
+		String page = "details?id=" + getPackageName();
+		for (String url : new String[] { "market://" + page, "https://play.google.com/store/apps/" + page }) {
+			try {
+				startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+				return;
+			} catch (android.content.ActivityNotFoundException e) {
+				Log.w("GODOT", "Boomlets: nothing opens " + url);
+			}
+		}
+	}
 
 	// Qualcomm chip with a Vulkan driver older than 1.3: these drivers lose
 	// the device under the game, which the engine cannot survive.
@@ -102,6 +179,10 @@ $block = @'
 	// Decided once per process. See core/SafeBoot.gd for the marker files.
 	@Override
 	public java.util.List<String> getCommandLine() {
+		if (boomletsNoEngine) {
+			// GodotFragment catches this and does not start the engine.
+			throw new IllegalStateException("Boomlets: the engine library is missing");
+		}
 		java.util.List<String> args = new java.util.ArrayList<>(super.getCommandLine());
 		if (useOpenGl == null) {
 			java.io.File dir = getFilesDir();
@@ -161,6 +242,20 @@ if (-not $java.Contains($anchor)) {
     exit 1
 }
 $java = $java.Replace($anchor, $block + "`n" + $anchor)
+# onCreate: check the engine library before Godot starts, and show the
+# reinstall message instead of the splash when it is missing. These lines are
+# only added (each ends in BOOMLETS-LINE), so taking them out restores the
+# template's own code before the current version goes in.
+$java = [regex]::Replace($java, '(?m)^[^\n]*// BOOMLETS-LINE\n', '')
+$create = "		EdgeToEdge.enable(this);`n		super.onCreate(savedInstanceState);`n"
+if (-not $java.Contains($create)) {
+    Write-Host 'GodotApp.onCreate does not look as expected: the engine check was not patched in.' -ForegroundColor Red
+    exit 1
+}
+$java = $java.Replace($create, "		EdgeToEdge.enable(this);`n" +
+    "		boomletsNoEngine = !boomletsEngineLoads(); // BOOMLETS-LINE`n" +
+    "		super.onCreate(savedInstanceState);`n" +
+    "		if (boomletsNoEngine) { boomletsShowReinstall(); return; } // BOOMLETS-LINE`n")
 if ($java -ne ([IO.File]::ReadAllText($app) -replace "`r`n", "`n")) {
     [IO.File]::WriteAllText($app, $java)
     Write-Host 'Patched GodotApp.java for safe mode and clean exit.'
