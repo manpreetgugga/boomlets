@@ -1,6 +1,7 @@
 # Builds the signed release APK (export/Boomlets.apk, for GitHub Releases)
 # and app bundle (export/Boomlets.aab, for Google Play).
-# Asks for the keystore password once and passes it to Godot only for this run.
+# Takes the keystore password from keystore.properties, or asks for it once, and passes
+# it to Godot only for this run.
 # Pass -ApkOnly or -AabOnly to build just one of them.
 
 $godot = 'C:\Users\Manpreet\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
@@ -46,7 +47,23 @@ foreach ($b in $builds) {
 
 # A Windows pop-up asks for the password (typing and pasting both work there,
 # unlike some embedded terminals). Pass -Console to be asked in the terminal.
-if ($args -contains '-Console') {
+$secure = $null
+# keystore.properties in the project folder (git ignores it): the password after
+# "password=" is used. Left empty: as below.
+$fromFile = $false
+$signing = Join-Path $project 'keystore.properties'
+if (Test-Path $signing) {
+    $line = Get-Content $signing -Encoding UTF8 | Where-Object { $_ -match '^\s*password\s*=' } | Select-Object -First 1
+    $typed = "$line" -replace '^\s*password\s*=', ''
+    if ($typed.Trim()) {
+        $secure = ConvertTo-SecureString $typed.Trim() -AsPlainText -Force
+        $fromFile = $true
+        Write-Host 'Using the password in keystore.properties.'
+    }
+    $typed = $null; $line = $null
+}
+if ($secure) {
+} elseif ($args -contains '-Console') {
     $secure = Read-Host -AsSecureString 'Keystore password'
 } else {
     $cred = Get-Credential -UserName 'boomlets' -Message 'Boomlets release keystore password'

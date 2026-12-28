@@ -11,6 +11,8 @@ export/
 # Signing keys - never commit these
 *.keystore
 *.jks
+# The signing password (tools/build_release.ps1 reads it)
+keystore.properties
 
 # Local tools
 .gh/
